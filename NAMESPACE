@@ -18,6 +18,8 @@ S3method(tibble::as_tibble,cld_object)
 export(as_cld)
 export(make_cld)
 export(pval_matrix_to_df)
-importFrom(stats,complete.cases)
-importFrom(stats,model.frame)
-importFrom(stats,setNames)
+importFrom(stats,
+  complete.cases,
+  model.frame,
+  setNames
+)
