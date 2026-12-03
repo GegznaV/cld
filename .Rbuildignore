@@ -8,6 +8,8 @@
 ^VIGNETTES_SUMMARY\.md$
 ^_pkgdown\.yml$
 ^\.github$
+^AGENTS\.md$
+^\.tmp$
 ^codecov\.yml$
 ^in-progress$
 ^cran-comments\.md$
