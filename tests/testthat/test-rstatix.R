@@ -27,6 +27,15 @@ test_that("`make_cld` works with rstatix tukey_hsd", {
   expect_equal(nrow(result), 6)
 })
 
+test_that("rstatix Tukey results preserve hyphenated names silently", {
+  skip_if_not_installed("rstatix")
+  data <- datasets::PlantGrowth
+  levels(data$group) <- c("K", "T-I", "T-II")
+  obj <- rstatix::tukey_hsd(data, weight ~ group)
+  expect_silent(result <- make_cld(obj))
+  expect_setequal(result$group, levels(data$group))
+})
+
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 test_that("rstatix results work directly with data.frame method", {
   skip_if_not_installed("rstatix")

@@ -34,12 +34,8 @@
 #'   from "2-1" or "second-first" to "1-2" or "first-second" in the comparison strings.
 #'   This may lead to different ordering of CLD letters and compared groups,
 #'   but doesn't affect the statistical interpretation. Default is `FALSE`.
-#' @param quiet_hyphen_warning Logical. If `TRUE`, suppresses the informational message
-#'   when hyphens in group names are automatically replaced. Default is `FALSE`.
-#'   Note: The hyphen `-` is the default separator used by multcompView to distinguish
-#'   group pairs (e.g., "GroupA-GroupB"). When group names contain hyphens (e.g.,
-#'   "Plant-based"), they are temporarily replaced with alternative characters
-#'   (underscore, en-dash, etc.) and restored after processing.
+#' @param quiet_hyphen_warning Logical. If `FALSE`, report when temporary group
+#'   identifiers are used for hyphenated names. Default is `TRUE`.
 #' @param sep Character. Custom separator for comparison strings. Default is `"-"`.
 #'   Use this when your group names contain hyphens. For example, use `sep = ":"` or
 #'   `sep = ";"`. Only applies when `comparison` is provided (not when using `gr1`/`gr2`).
@@ -77,7 +73,7 @@ make_cld_df <- function(
   swap_vs      = FALSE,
   reversed     = FALSE,
   swap_compared_names = FALSE,
-  quiet_hyphen_warning = FALSE,
+  quiet_hyphen_warning = TRUE,
   sep          = "-",
   ...
 ) {
@@ -88,41 +84,31 @@ make_cld_df <- function(
   }
 
   # Handle case where gr1 and gr2 are provided instead of comparison
-  hyphen_info <- list(had_hyphens = FALSE, replacement = NULL)
+  group_map <- NULL
+  display_comparison <- NULL
 
   if (!is.null(gr1) && !is.null(gr2)) {
-    # Check if group names contain hyphens
+    gr1 <- as.character(gr1)
+    gr2 <- as.character(gr2)
     all_groups <- unique(c(gr1, gr2))
-    hyphen_info <- replace_hyphens_in_names(all_groups)
-
-    if (hyphen_info$had_hyphens) {
-      # Show informational message unless suppressed
+    if (has_hyphens_in_names(all_groups)) {
       if (!quiet_hyphen_warning) {
-        replacement_desc <- switch(
-          hyphen_info$replacement,
-          "_" = "underscore ('_')",
-          "\u2013" = "en-dash ('\u2013')",
-          "\u2014" = "em-dash ('\u2014')",
-          ";" = "semicolon (';')",
-          ":" = "colon (':')",
-          "|" = "vertical bar ('|')",
-          sprintf("'%s'", hyphen_info$replacement)  # fallback
-        )
-
         message(
           "Group names contain hyphens ('-'), which conflict with the comparison separator.\n",
-          "Hyphens have been automatically replaced with ", replacement_desc, " for processing.\n",
-          "The original hyphens will be restored in the output.\n",
-          "To suppress this message, use quiet_hyphen_warning = TRUE."
+          "Temporary group identifiers are used for processing; ",
+          "original names are restored in the output."
         )
       }
 
-      # Create mapping for replacement (always do this when hyphens are present)
-      names_map <- stats::setNames(hyphen_info$names, all_groups)
-
-      # Replace hyphens in gr1 and gr2
-      gr1 <- names_map[gr1]
-      gr2 <- names_map[gr2]
+      display_comparison <- if (swap_compared_names) {
+        paste0(gr2, "-", gr1)
+      } else {
+        paste0(gr1, "-", gr2)
+      }
+      ids <- paste0("G", seq_along(all_groups))
+      group_map <- stats::setNames(all_groups, ids)
+      gr1 <- ids[match(gr1, all_groups)]
+      gr2 <- ids[match(gr2, all_groups)]
     }
 
     # Create comparison strings from gr1 and gr2 - ALWAYS use hyphen for multcompLetters
@@ -190,7 +176,11 @@ make_cld_df <- function(
 
   # Optionally print comparisons
   if (print_comp) {
-    Y <- data.frame(Comparisons = names(significant_difference))
+    Y <- data.frame(Comparisons = if (is.null(display_comparison)) {
+      names(significant_difference)
+    } else {
+      display_comparison
+    })
     cat("\n\n")
     print(Y)
     cat("\n\n")
@@ -215,9 +205,9 @@ make_cld_df <- function(
     stringsAsFactors = FALSE
   )
 
-  # Restore original hyphens in group names
-  if (hyphen_info$had_hyphens) {
-    res$group <- restore_hyphens_in_names(res$group, hyphen_info$replacement)
+  # Map group names if a mapping is provided
+  if (!is.null(group_map)) {
+    res$group <- unname(group_map[res$group])
   }
 
   # Store metadata as attributes

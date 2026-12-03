@@ -58,12 +58,12 @@ test_that("make_cld.formula with two-variable syntax handles hyphenated groups",
               cld_df$cld[cld_df$group == "Control"])
 })
 
-test_that("two-variable formula method produces message about hyphen handling", {
+test_that("two-variable formula can report hyphen handling", {
   df <- create_hyphenated_pval_df()
   
   # Should show message about automatic hyphen handling
   expect_message(
-    result <- make_cld(p_value ~ group1 + group2, data = df),
+    result <- make_cld(p_value ~ group1 + group2, data = df, quiet_hyphen_warning = FALSE),
     "Group names contain hyphens"
   )
   
@@ -332,11 +332,7 @@ test_that("two-variable formula with single hyphen in group names", {
     p_value = c(0.001, 0.001, 0.05)
   )
   
-  # Should still show message because at least one name has hyphen
-  expect_message(
-    result <- make_cld(p_value ~ group1 + group2, data = df),
-    "Group names contain hyphens"
-  )
+  expect_silent(result <- make_cld(p_value ~ group1 + group2, data = df))
   
   expect_true("Plant-based" %in% result$group)
   expect_true("Normal" %in% result$group)

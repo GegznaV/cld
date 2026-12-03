@@ -34,8 +34,7 @@ replace_hyphens_in_groups <- function(group_names, replacement = "_") {
 # make_cld.matrix tests - LIMITATION DOCUMENTED
 # ============================================================================
 
-test_that("make_cld.matrix handles hyphenated names with automatic replacement", {
-  # Hyphenated group names are now automatically handled with message
+test_that("make_cld.matrix handles hyphenated names silently", {
 
   pval_matrix <- matrix(c(
     1.00, 0.001, 0.002, 0.001,
@@ -47,11 +46,7 @@ test_that("make_cld.matrix handles hyphenated names with automatic replacement",
   rownames(pval_matrix) <- colnames(pval_matrix) <-
     c("Plant-based", "Synthetic (K-6)", "Synthetic (A-9)", "Control")
 
-  # Should work now with a message
-  expect_message(
-    result <- make_cld(pval_matrix, alpha = 0.05),
-    "Group names contain hyphens"
-  )
+  expect_silent(result <- make_cld(pval_matrix, alpha = 0.05))
 
   expect_s3_class(result, "cld_object")
   expect_equal(nrow(result), 4)
@@ -90,7 +85,7 @@ test_that("quiet_hyphen_warning parameter suppresses message", {
 
   rownames(pval_matrix) <- colnames(pval_matrix) <- c("Plant-based", "Control")
 
-  # With quiet = FALSE (default), should show message
+  # With quiet = FALSE, show an informational message
   expect_message(
     make_cld(pval_matrix, quiet_hyphen_warning = FALSE),
     "Group names contain hyphens"
@@ -107,11 +102,25 @@ test_that("quiet_hyphen_warning parameter suppresses message", {
   expect_equal(nrow(result), 2)  # 2 groups: Plant-based and Control
 })
 
+test_that("temporary identifiers preserve names without separator collisions", {
+  df <- data.frame(
+    group1 = c("G1", "G1", "A-_\u2013\u2014;:|"),
+    group2 = c("A-_\u2013\u2014;:|", "G2", "G2"),
+    p.adj = c(0.01, 0.5, 0.01)
+  )
+  expect_silent(result <- make_cld(df))
+  expect_setequal(result$group, c("G1", "G2", "A-_\u2013\u2014;:|"))
+  letters <- setNames(result$cld, result$group)
+  expect_gt(length(intersect(strsplit(letters[["G1"]], "")[[1]],
+                             strsplit(letters[["G2"]], "")[[1]])), 0)
+  expect_output(make_cld(df, print_comp = TRUE), "A-_")
+})
+
 # ============================================================================
 # make_cld.data.frame tests - LIMITATION DOCUMENTED
 # ============================================================================
 
-test_that("make_cld.data.frame handles hyphenated names with warning", {
+test_that("make_cld.data.frame handles hyphenated names silently", {
   # Hyphenated group names are automatically handled
   df <- data.frame(
     group1 = c("Plant-based", "Plant-based", "Synthetic (K-6)"),
@@ -120,10 +129,9 @@ test_that("make_cld.data.frame handles hyphenated names with warning", {
     stringsAsFactors = FALSE
   )
 
-  expect_message(
+  expect_silent(
     result <- make_cld(df, gr1_col = "group1", gr2_col = "group2",
-      p_val_col = "p.adj", alpha = 0.05),
-    "Group names contain hyphens"
+      p_val_col = "p.adj", alpha = 0.05)
   )
 
   expect_s3_class(result, "cld_object")
@@ -264,10 +272,9 @@ test_that("formula method workaround 2: convert to data.frame method", {
   )
   
   # Now use data.frame method - this works with hyphens!
-  expect_message(
+  expect_silent(
     result <- make_cld(df_structured, gr1_col = "group1", gr2_col = "group2",
-      p_val_col = "p.adj", alpha = 0.05),
-    "Group names contain hyphens"
+      p_val_col = "p.adj", alpha = 0.05)
   )
 
   expect_s3_class(result, "cld_object")
@@ -284,8 +291,8 @@ test_that("formula method workaround 2: convert to data.frame method", {
 # make_cld.pairwise_pval_df tests
 # ============================================================================
 
-test_that("make_cld.pairwise_pval_df handles hyphenated names with warning", {
-  # Now works with automatic hyphen replacement
+test_that("make_cld.pairwise_pval_df handles hyphenated names silently", {
+  # Hyphenated names are handled automatically
   pval_df <- data.frame(
     gr1 = c("Plant-based", "Plant-based", "Synthetic (K-6)"),
     gr2 = c("Synthetic (K-6)", "Synthetic (A-9)", "Synthetic (A-9)"),
@@ -294,10 +301,7 @@ test_that("make_cld.pairwise_pval_df handles hyphenated names with warning", {
   )
   class(pval_df) <- c("pairwise_pval_df", "data.frame")
 
-  expect_message(
-    result <- make_cld(pval_df, alpha = 0.05),
-    "Group names contain hyphens"
-  )
+  expect_silent(result <- make_cld(pval_df, alpha = 0.05))
 
   expect_s3_class(result, "cld_object")
   # Original hyphens restored
@@ -449,7 +453,7 @@ test_that("print.cld_object displays hyphenated group names correctly", {
 # ============================================================================
 
 test_that("multiple hyphens in group names are handled automatically", {
-  # Multiple hyphens now handled with warning
+  # Multiple hyphens are handled automatically
   df <- data.frame(
     group1 = c("Type-A-1-X", "Type-A-1-X"),
     group2 = c("Type-B-2-Y", "Type-C-3-Z"),
@@ -457,9 +461,8 @@ test_that("multiple hyphens in group names are handled automatically", {
     stringsAsFactors = FALSE
   )
 
-  expect_message(
-    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj"),
-    "Group names contain hyphens"
+  expect_silent(
+    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
   )
 
   expect_s3_class(result, "cld_object")
@@ -477,9 +480,8 @@ test_that("groups with only hyphens now work", {
     stringsAsFactors = FALSE
   )
 
-  expect_message(
-    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj"),
-    "Group names contain hyphens"
+  expect_silent(
+    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
   )
 
   expect_s3_class(result, "cld_object")
@@ -495,9 +497,8 @@ test_that("hyphens at start or end are handled", {
     stringsAsFactors = FALSE
   )
 
-  expect_message(
-    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj"),
-    "Group names contain hyphens"
+  expect_silent(
+    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
   )
 
   expect_true("-Start" %in% result$group)
@@ -523,7 +524,7 @@ test_that("mixed special characters with hyphens", {
 # ============================================================================
 
 test_that("complete workflow with automatic hyphen handling", {
-  # Demonstrate full workflow with automatic hyphen replacement
+  # Demonstrate full workflow with automatic hyphen handling
 
   # 1. Create matrix with hyphenated names
   pval_matrix <- matrix(c(
@@ -534,11 +535,8 @@ test_that("complete workflow with automatic hyphen handling", {
   rownames(pval_matrix) <- colnames(pval_matrix) <-
     c("Plant-based", "Synthetic (K-6)")
 
-  # 2. Generate CLD - should work with warning
-  expect_message(
-    result <- make_cld(pval_matrix, alpha = 0.05),
-    "Group names contain hyphens"
-  )
+  # 2. Generate CLD silently
+  expect_silent(result <- make_cld(pval_matrix, alpha = 0.05))
 
   expect_s3_class(result, "cld_object")
   expect_equal(nrow(result), 2)
@@ -567,8 +565,8 @@ test_that("reversed parameter works with hyphenated group names", {
   rownames(pval_matrix) <- colnames(pval_matrix) <-
     c("Plant-based", "Synthetic (K-6)")
 
-  expect_message(result_normal <- make_cld(pval_matrix, reversed = FALSE))
-  expect_message(result_reversed <- make_cld(pval_matrix, reversed = TRUE))
+  expect_silent(result_normal <- make_cld(pval_matrix, reversed = FALSE))
+  expect_silent(result_reversed <- make_cld(pval_matrix, reversed = TRUE))
 
   expect_s3_class(result_normal, "cld_object")
   expect_s3_class(result_reversed, "cld_object")
