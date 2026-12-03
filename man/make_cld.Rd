@@ -26,7 +26,8 @@ make_cld(obj, ..., alpha = 0.05)
   remove_equal = FALSE,
   swap_colon = FALSE,
   swap_vs = FALSE,
-  sep = "-"
+  sep = "-",
+  group_names = NULL
 )
 
 \method{make_cld}{DunnTest}(obj, ..., alpha = 0.05)
@@ -67,6 +68,9 @@ Requires \code{gr1_col}, \code{gr2_col}, \code{p_val_col} specification.
 \item \code{reversed} - Logical. If \code{TRUE}, reverses the letter ordering (default: \code{FALSE})
 \item \code{swap_compared_names} - Logical. If \code{TRUE}, swaps group order in comparisons (default: \code{FALSE})
 \item \code{print_comp} - Logical. If \code{TRUE}, prints comparison names (default: \code{FALSE})
+\item \code{quiet_hyphen_warning} - Logical. Default \code{TRUE} silently handles group names
+containing hyphens when the groups are available separately. Set to \code{FALSE}
+to receive an informational message.
 }}
 
 \item{alpha}{Numeric value between 0 and 1. The significance level (alpha) for determining
@@ -90,6 +94,11 @@ for DescTools methods and \code{TRUE} for comparison strings in other methods.}
 \item{sep}{Character. Separator for comparison strings (default \code{"-"}).
 Used with single-variable formulas; it does not resolve ambiguity when
 group names themselves contain hyphens. DescTools methods require \code{"-"}.}
+
+\item{group_names}{Optional character vector of unique, non-empty original
+group names for DescTools results. Used to resolve comparison labels; each
+label must identify exactly one pair. Required for a single unnamed p-value
+from \code{ConoverTest(out.list = FALSE)}, which does not retain its group names.}
 
 \item{data}{A data frame with p-values and names of comparisons. This argument
 is required when \code{obj} is a formula. The data frame should contain at least
@@ -151,22 +160,24 @@ a conflict when group names themselves contain hyphens (e.g., "Plant-based",
 Most methods (matrix, data.frame, pairwise.htest, pairwise_pval_df, and others)
 automatically detect and handle hyphens in group names by:
 \enumerate{
-\item Temporarily replacing hyphens with alternative characters (underscore, en-dash, etc.)
-\item Processing the comparisons
-\item Restoring the original hyphens in the output
+\item Assigning unique temporary identifiers to the groups
+\item Processing the comparisons using those identifiers
+\item Restoring the original names in the output
 }
 
-An informational message is shown when this occurs. To suppress it, use
-\code{quiet_hyphen_warning = TRUE}.
+This is silent by default. To show an informational message, use
+\code{quiet_hyphen_warning = FALSE}.
 
 \strong{Formula and DescTools Method Limitations:}
 The formula method (e.g., \code{make_cld(p_value ~ comparison, data = df)}) has
 limited support for group names with hyphens because it receives pre-formatted
 comparison strings where the separator hyphens cannot be reliably distinguished
-from hyphens within group names. DescTools methods also receive comparison
-strings rather than separate group names: they require exactly one hyphen
-separating two non-empty names and error on ambiguous labels. Use separate
-group columns if names contain hyphens.
+from hyphens within group names. DescTools methods can use a structured
+p-value matrix, or \code{group_names} to identify a unique pair for each
+comparison label. If neither is available, labels must contain exactly one
+separating hyphen. Ambiguous or unmatched labels cause an error.
+\code{ConoverTest(out.list = FALSE)} with two groups loses its names in DescTools;
+supply exactly two original names via \code{group_names} in that case.
 
 \strong{Best Practice for Hyphenated Group Names:}
 Use the data.frame method with \code{gr1_col} and \code{gr2_col} parameters. This method
@@ -211,6 +222,9 @@ cld::make_cld(obj4)
 \donttest{
 obj5 <- DescTools::ConoverTest(weight ~ group, data = PlantGrowth)
 cld::make_cld(obj5)
+obj5_matrix <- DescTools::ConoverTest(weight ~ group, data = PlantGrowth,
+                                      out.list = FALSE)
+cld::make_cld(obj5_matrix)
 }
 
 # Example 6: Using rstatix data frames (via data.frame method)

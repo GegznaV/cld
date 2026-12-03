@@ -119,7 +119,7 @@ test_that("DescTools results work with two groups and one comparison", {
     }
 
     rownames(obj[[1]]) <- "Treatment-B-Control"
-    expect_error(make_cld(obj), "ambiguous|exactly one")
+    expect_error(make_cld(obj), "ambiguous|exactly one|inconsistent")
   }
 })
 
@@ -216,4 +216,75 @@ test_that("DescTools forwards display options and alpha", {
   result <- make_cld(obj, alpha = 0.2)
   expect_desctools_pairs(result, obj[[1]][, "pval"], alpha = 0.2)
   expect_equal(attr(result, "n_significant"), sum(obj[[1]][, "pval"] < 0.2))
+})
+
+test_that("DescTools matrix and explicit group names preserve hyphenated pairs", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c("K", "T-I", "T-II"))
+  matrix_obj <- DescTools::ConoverTest(weight ~ group, data = data,
+                                      method = "holm", out.list = FALSE)
+  list_obj <- DescTools::ConoverTest(weight ~ group, data = data,
+                                    method = "holm")
+  expect_silent(matrix_result <- make_cld(matrix_obj))
+  expect_silent(list_result <- make_cld(list_obj, group_names = levels(data$group)))
+  expect_setequal(matrix_result$group, levels(data$group))
+  expect_setequal(list_result$group, levels(data$group))
+  expect_identical(attr(matrix_result, "method"), "ConoverTest")
+  expect_equal(attr(matrix_result, "n_comparisons"), 3)
+  expect_equal(attr(matrix_result, "n_significant"), attr(list_result, "n_significant"))
+
+  pairs <- pval_matrix_to_df(matrix_obj[[1]])
+  for (i in seq_len(nrow(pairs))) {
+    for (result in list(matrix_result, list_result)) {
+      letters <- setNames(result$cld, result$group)
+      a <- strsplit(letters[[pairs$gr1[i]]], "", fixed = TRUE)[[1]]
+      b <- strsplit(letters[[pairs$gr2[i]]], "", fixed = TRUE)[[1]]
+      expect_identical(length(intersect(a, b)) > 0, pairs$p_values[i] >= 0.05)
+    }
+  }
+  expect_error(make_cld(list_obj), "ambiguous")
+  expect_error(make_cld(list_obj, group_names = c("K", "T-I")), "exactly one")
+  expect_error(make_cld(list_obj, group_names = c("K", "K")), "duplicated")
+  invalid_matrix <- matrix_obj
+  rownames(invalid_matrix[[1]]) <- NULL
+  expect_error(make_cld(invalid_matrix), "row and column names")
+})
+
+test_that("DescTools rejects group names that admit multiple splits", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c("A", "B", "C"))
+  obj <- DescTools::ConoverTest(weight ~ group, data = data)
+  rownames(obj[[1]])[1] <- "A-B-C"
+  expect_error(
+    make_cld(obj, group_names = c("A", "B-C", "A-B", "C")),
+    "exactly one pair"
+  )
+})
+
+test_that("single-value DescTools output needs names unless a matrix exists", {
+  skip_if_not_installed("DescTools")
+  data <- subset(datasets::PlantGrowth, group != "trt2")
+  data$group <- factor(as.character(data$group), levels = c("ctrl", "trt1"),
+                       labels = c("K", "T-I"))
+  conover <- DescTools::ConoverTest(weight ~ group, data = data, out.list = FALSE)
+  expect_error(make_cld(conover), "group_names")
+  expect_silent(result <- make_cld(conover, group_names = levels(data$group)))
+  expect_setequal(result$group, levels(data$group))
+  expect_equal(attr(result, "n_comparisons"), 1)
+
+  dunn <- DescTools::DunnTest(weight ~ group, data = data, out.list = FALSE)
+  expect_silent(result <- make_cld(dunn))
+  expect_setequal(result$group, levels(data$group))
+  expect_equal(attr(result, "n_comparisons"), 1)
+})
+
+test_that("DunnTest uses its p-value matrix for ambiguous hyphenated labels", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c("K", "T-I", "T-II"))
+  obj <- DescTools::DunnTest(weight ~ group, data = data)
+  expect_silent(result <- make_cld(obj))
+  expect_setequal(result$group, levels(data$group))
+  expect_equal(attr(result, "n_significant"), sum(obj$pmat[lower.tri(obj$pmat)] < 0.05))
+  obj[[1]][1, "pval"] <- 0.123456
+  expect_error(make_cld(obj), "inconsistent with pmat")
 })
