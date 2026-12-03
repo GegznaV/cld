@@ -43,14 +43,6 @@
 #'   * `reversed` - Logical. If `TRUE`, reverses the letter ordering (default: `FALSE`)
 #'   * `swap_compared_names` - Logical. If `TRUE`, swaps group order in comparisons (default: `FALSE`)
 #'   * `print_comp` - Logical. If `TRUE`, prints comparison names (default: `FALSE`)
-#'   * `sep` - Character. Custom separator for comparison strings (default: `"-"`). Use this
-#'     when your group names contain hyphens. For example, use `sep = ":"` or `sep = ";"`.
-#'     Only applies to single-variable formula method. Not needed for two-variable formula.
-#'   Additional cleaning options (default: `TRUE` for most methods):
-#'   * `remove_space` - Removes spaces from comparison strings
-#'   * `remove_equal` - Removes equal signs from comparison strings
-#'   * `swap_colon` - Replaces colons with hyphens (use `FALSE` if using `:` as separator)
-#'   * `swap_vs` - Replaces "vs" with hyphens (default: `FALSE`)
 #'
 #' @param data A data frame with p-values and names of comparisons. This argument
 #'   is required when `obj` is a formula. The data frame should contain at least
@@ -80,8 +72,18 @@
 #'   Only used for the data.frame method. Can also be `"p_value"` or any other
 #'   column name containing numeric p-values.
 #' @param remove_space Logical. If `TRUE`, removes spaces from comparison strings.
-#'   Default is `FALSE` for the data.frame method to preserve original formatting.
-#'   Set to `TRUE` if your group names contain spaces and you want compact comparisons.
+#'   Default is `FALSE` for the data.frame and DescTools methods. For DescTools,
+#'   all four cleaning options act on group names. Cleaning DescTools group
+#'   names errors if it makes distinct names identical or empty.
+#' @param remove_equal Logical. Removes equal signs from comparison strings.
+#'   Default is `FALSE` for DescTools methods and `TRUE` for comparison strings
+#'   in other methods.
+#' @param swap_colon Logical. Replaces colons with hyphens. Default is `FALSE`
+#'   for DescTools methods and `TRUE` for comparison strings in other methods.
+#' @param swap_vs Logical. Replaces "vs" with hyphens. Default is `FALSE`.
+#' @param sep Character. Separator for comparison strings (default `"-"`).
+#'   Used with single-variable formulas; it does not resolve ambiguity when
+#'   group names themselves contain hyphens. DescTools methods require `"-"`.
 #'
 #' @return A data frame of class `c("cld_object", "data.frame")` with three columns:
 #' * `group` - Character. The names of the groups being compared
@@ -133,11 +135,14 @@
 #' An informational message is shown when this occurs. To suppress it, use
 #' `quiet_hyphen_warning = TRUE`.
 #'
-#' **Formula Method Limitation:**
+#' **Formula and DescTools Method Limitations:**
 #' The formula method (e.g., `make_cld(p_value ~ comparison, data = df)`) has
 #' limited support for group names with hyphens because it receives pre-formatted
 #' comparison strings where the separator hyphens cannot be reliably distinguished
-#' from hyphens within group names.
+#' from hyphens within group names. DescTools methods also receive comparison
+#' strings rather than separate group names: they require exactly one hyphen
+#' separating two non-empty names and error on ambiguous labels. Use separate
+#' group columns if names contain hyphens.
 #'
 #' **Best Practice for Hyphenated Group Names:**
 #' Use the data.frame method with `gr1_col` and `gr2_col` parameters. This method
