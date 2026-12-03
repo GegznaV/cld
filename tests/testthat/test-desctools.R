@@ -76,3 +76,115 @@ test_that("`make_cld.PostHocTest` works with ScheffeTest", {
   expect_equal(nrow(result), 3)
   expect_true(all(c("group", "cld", "spaced_cld") %in% names(result)))
 })
+
+desctools_test_data <- function(labels) {
+  data <- datasets::PlantGrowth
+  data$group <- factor(data$group, levels = c("ctrl", "trt1", "trt2"),
+                       labels = labels)
+  data
+}
+
+expect_desctools_pairs <- function(result, p_values, alpha = 0.05) {
+  pairs <- strsplit(names(p_values), "-", fixed = TRUE)
+  letters <- setNames(result$cld, result$group)
+  for (i in seq_along(p_values)) {
+    left <- strsplit(letters[[pairs[[i]][1]]], "", fixed = TRUE)[[1]]
+    right <- strsplit(letters[[pairs[[i]][2]]], "", fixed = TRUE)[[1]]
+    expect_identical(length(intersect(left, right)) > 0, p_values[[i]] >= alpha)
+  }
+}
+
+test_that("DescTools results preserve spaces and comparison relationships", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c("K", "T I", "T II"))
+  results <- list(
+    DescTools::ConoverTest(weight ~ group, data = data, method = "holm"),
+    DescTools::DunnTest(weight ~ group, data = data),
+    DescTools::DunnettTest(weight ~ group, data = data),
+    DescTools::ScheffeTest(stats::aov(weight ~ group, data = data))
+  )
+
+  for (obj in results) {
+    p_values <- obj[[1]][, "pval"]
+    result <- make_cld(obj, alpha = 0.05, remove_space = FALSE)
+    expect_setequal(result$group, levels(data$group))
+    expect_desctools_pairs(result, p_values)
+    expect_equal(attr(result, "alpha"), 0.05)
+    expect_equal(attr(result, "n_comparisons"), length(p_values))
+    expect_equal(attr(result, "n_significant"), sum(p_values < 0.05))
+    expect_identical(attr(result, "method"), class(obj)[1])
+  }
+})
+
+test_that("DescTools does not merge groups differing only by spaces", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c("A B", "AB", "C"))
+  obj <- DescTools::ConoverTest(weight ~ group, data = data)
+  result <- make_cld(obj)
+
+  expect_setequal(result$group, levels(data$group))
+  expect_desctools_pairs(result, obj[[1]][, "pval"])
+  expect_error(make_cld(obj, remove_space = TRUE), "same|colli")
+})
+
+test_that("DescTools preserves special characters and whitespace exactly", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c(" A  B ", "X:Y", " Z=Q "))
+  obj <- DescTools::ConoverTest(weight ~ group, data = data)
+  result <- make_cld(obj)
+
+  expect_setequal(result$group, levels(data$group))
+  expect_desctools_pairs(result, obj[[1]][, "pval"])
+})
+
+test_that("DescTools cleaning options are explicit and reject collisions", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c("A B", "X:Y", "Z=Q"))
+  obj <- DescTools::ConoverTest(weight ~ group, data = data)
+  result <- make_cld(obj, remove_space = TRUE, remove_equal = TRUE,
+                     swap_colon = TRUE, quiet_hyphen_warning = TRUE)
+  expect_setequal(result$group, c("AB", "X-Y", "ZQ"))
+
+  for (case in list(
+    list(labels = c("A=B", "AB", "C"), args = list(remove_equal = TRUE)),
+    list(labels = c("A:B", "AvsB", "C"), args = list(swap_colon = TRUE, swap_vs = TRUE)),
+    list(labels = c(" ", "AB", "C"), args = list(remove_space = TRUE))
+  )) {
+    data <- desctools_test_data(case$labels)
+    obj <- DescTools::ConoverTest(weight ~ group, data = data)
+    expect_error(do.call(make_cld, c(list(obj), case$args)), "same|colli")
+  }
+})
+
+test_that("DescTools rejects ambiguous or malformed comparison labels", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c("A-B", "C", "D"))
+  obj <- DescTools::ConoverTest(weight ~ group, data = data)
+  expect_error(make_cld(obj), "ambiguous|exactly one")
+
+  data <- desctools_test_data(c("A", "B", "C"))
+  obj <- DescTools::ConoverTest(weight ~ group, data = data)
+  for (label in c("AB", "A--B", "-B", "A-")) {
+    invalid <- obj
+    rownames(invalid[[1]])[1] <- label
+    expect_error(make_cld(invalid), "ambiguous|exactly one")
+  }
+})
+
+test_that("DescTools forwards display options and alpha", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c("K", "T I", "T II"))
+  obj <- DescTools::ConoverTest(weight ~ group, data = data)
+  p_values <- obj[[1]][, "pval"]
+  result <- make_cld(obj, alpha = 0.2, reversed = TRUE,
+                     swap_compared_names = TRUE)
+  expect_desctools_pairs(result, p_values, alpha = 0.2)
+  expect_equal(attr(result, "alpha"), 0.2)
+  expect_equal(attr(result, "n_significant"), sum(p_values < 0.2))
+  expect_output(make_cld(obj, print_comp = TRUE), "T I-K")
+  expect_error(make_cld(obj, sep = ":"), "custom sep")
+  obj[[1]][1, "pval"] <- 0.2
+  result <- make_cld(obj, alpha = 0.2)
+  expect_desctools_pairs(result, obj[[1]][, "pval"], alpha = 0.2)
+  expect_equal(attr(result, "n_significant"), sum(obj[[1]][, "pval"] < 0.2))
+})
