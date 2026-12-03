@@ -259,18 +259,59 @@ make_cld.PMCMR <- function(obj, ..., alpha = 0.05) {
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 #' @rdname make_cld
 #' @export
-make_cld.PostHocTest <- function(obj, ..., alpha = 0.05) {
+make_cld.PostHocTest <- function(
+  obj, ..., alpha = 0.05,
+  remove_space = FALSE, remove_equal = FALSE, swap_colon = FALSE,
+  swap_vs = FALSE, sep = "-"
+) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
+  checkmate::assert_flag(remove_space)
+  checkmate::assert_flag(remove_equal)
+  checkmate::assert_flag(swap_colon)
+  checkmate::assert_flag(swap_vs)
+  checkmate::assert_string(sep)
+
+  if (sep != "-") {
+    stop("DescTools comparison labels use '-'; a custom sep is not supported.",
+         call. = FALSE)
+  }
 
   # DescTools PostHocTest objects have results in the first element as a matrix
   # with p-values in the 'pval' column
   p_values <- obj[[1]][, "pval"]
+  comparisons <- names(p_values)
+  if (is.null(comparisons) || anyNA(comparisons) ||
+      any(!grepl("^[^-]+-[^-]+$", comparisons))) {
+    stop(
+      "DescTools comparison labels must contain exactly one '-' between ",
+      "non-empty group names; ambiguous labels cannot be parsed. ",
+      "Use a data frame with separate group columns instead.",
+      call. = FALSE
+    )
+  }
+
+  pairs <- strsplit(comparisons, "-", fixed = TRUE)
+  groups <- unique(unlist(pairs, use.names = FALSE))
+  cleaned <- groups
+  if (remove_space) cleaned <- gsub(" ", "", cleaned, fixed = TRUE)
+  if (remove_equal) cleaned <- gsub("=", "", cleaned, fixed = TRUE)
+  if (swap_colon) cleaned <- gsub(":", "-", cleaned, fixed = TRUE)
+  if (swap_vs) cleaned <- gsub("vs", "-", cleaned, fixed = TRUE)
+
+  if (any(!nzchar(cleaned)) || anyDuplicated(cleaned)) {
+    stop(
+      "Cleaning group names would create empty names or make distinct groups ",
+      "the same; change the cleaning options.",
+      call. = FALSE
+    )
+  }
+  group_map <- stats::setNames(cleaned, groups)
 
   res <- make_cld_df(
-    comparison   = names(p_values),
-    p_value      = p_values,
-    threshold    = alpha,
-    remove_space = TRUE,
+    gr1       = unname(group_map[vapply(pairs, `[`, character(1), 1)]),
+    gr2       = unname(group_map[vapply(pairs, `[`, character(1), 2)]),
+    p_value   = p_values,
+    threshold = alpha,
     ...
   )
   attr(res, "method") <- class(obj)[1]
