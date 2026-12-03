@@ -94,6 +94,35 @@ expect_desctools_pairs <- function(result, p_values, alpha = 0.05) {
   }
 }
 
+test_that("DescTools results work with two groups and one comparison", {
+  skip_if_not_installed("DescTools")
+  data <- subset(datasets::PlantGrowth, group != "trt2")
+  data$group <- factor(as.character(data$group), levels = c("ctrl", "trt1"),
+                       labels = c("Control A", "Treatment B"))
+  results <- list(
+    DescTools::ConoverTest(weight ~ group, data = data),
+    DescTools::DunnTest(weight ~ group, data = data),
+    DescTools::DunnettTest(weight ~ group, data = data),
+    DescTools::ScheffeTest(stats::aov(weight ~ group, data = data))
+  )
+
+  for (obj in results) {
+    p_values <- setNames(obj[[1]][, "pval"], rownames(obj[[1]]))
+    for (alpha in c(0, 1)) {
+      result <- make_cld(obj, alpha = alpha)
+      expect_setequal(result$group, levels(data$group))
+      expect_desctools_pairs(result, p_values, alpha)
+      expect_equal(attr(result, "alpha"), alpha)
+      expect_equal(attr(result, "n_comparisons"), 1)
+      expect_equal(attr(result, "n_significant"), sum(p_values < alpha))
+      expect_identical(attr(result, "method"), class(obj)[1])
+    }
+
+    rownames(obj[[1]]) <- "Treatment-B-Control"
+    expect_error(make_cld(obj), "ambiguous|exactly one")
+  }
+})
+
 test_that("DescTools results preserve spaces and comparison relationships", {
   skip_if_not_installed("DescTools")
   data <- desctools_test_data(c("K", "T I", "T II"))

@@ -284,7 +284,7 @@ make_cld.PostHocTest <- function(
   # DescTools PostHocTest objects have results in the first element as a matrix
   # with p-values in the 'pval' column
   p_values <- obj[[1]][, "pval"]
-  comparisons <- names(p_values)
+  comparisons <- rownames(obj[[1]])
   if (is.null(comparisons) || anyNA(comparisons) ||
       any(!grepl("^[^-]+-[^-]+$", comparisons))) {
     stop(
