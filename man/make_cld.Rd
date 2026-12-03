@@ -18,7 +18,16 @@ make_cld(obj, ..., alpha = 0.05)
 
 \method{make_cld}{PMCMR}(obj, ..., alpha = 0.05)
 
-\method{make_cld}{PostHocTest}(obj, ..., alpha = 0.05)
+\method{make_cld}{PostHocTest}(
+  obj,
+  ...,
+  alpha = 0.05,
+  remove_space = FALSE,
+  remove_equal = FALSE,
+  swap_colon = FALSE,
+  swap_vs = FALSE,
+  sep = "-"
+)
 
 \method{make_cld}{DunnTest}(obj, ..., alpha = 0.05)
 
@@ -58,19 +67,29 @@ Requires \code{gr1_col}, \code{gr2_col}, \code{p_val_col} specification.
 \item \code{reversed} - Logical. If \code{TRUE}, reverses the letter ordering (default: \code{FALSE})
 \item \code{swap_compared_names} - Logical. If \code{TRUE}, swaps group order in comparisons (default: \code{FALSE})
 \item \code{print_comp} - Logical. If \code{TRUE}, prints comparison names (default: \code{FALSE})
-\item \code{sep} - Character. Custom separator for comparison strings (default: \code{"-"}). Use this
-when your group names contain hyphens. For example, use \code{sep = ":"} or \code{sep = ";"}.
-Only applies to single-variable formula method. Not needed for two-variable formula.
-Additional cleaning options (default: \code{TRUE} for most methods):
-\item \code{remove_space} - Removes spaces from comparison strings
-\item \code{remove_equal} - Removes equal signs from comparison strings
-\item \code{swap_colon} - Replaces colons with hyphens (use \code{FALSE} if using \code{:} as separator)
-\item \code{swap_vs} - Replaces "vs" with hyphens (default: \code{FALSE})
 }}
 
 \item{alpha}{Numeric value between 0 and 1. The significance level (alpha) for determining
 which comparisons are significantly different. Comparisons with p-values below this
 threshold are considered significant. Default is 0.05.}
+
+\item{remove_space}{Logical. If \code{TRUE}, removes spaces from comparison strings.
+Default is \code{FALSE} for the data.frame and DescTools methods. For DescTools,
+all four cleaning options act on group names. Cleaning DescTools group
+names errors if it makes distinct names identical or empty.}
+
+\item{remove_equal}{Logical. Removes equal signs from comparison strings.
+Default is \code{FALSE} for DescTools methods and \code{TRUE} for comparison strings
+in other methods.}
+
+\item{swap_colon}{Logical. Replaces colons with hyphens. Default is \code{FALSE}
+for DescTools methods and \code{TRUE} for comparison strings in other methods.}
+
+\item{swap_vs}{Logical. Replaces "vs" with hyphens. Default is \code{FALSE}.}
+
+\item{sep}{Character. Separator for comparison strings (default \code{"-"}).
+Used with single-variable formulas; it does not resolve ambiguity when
+group names themselves contain hyphens. DescTools methods require \code{"-"}.}
 
 \item{data}{A data frame with p-values and names of comparisons. This argument
 is required when \code{obj} is a formula. The data frame should contain at least
@@ -89,10 +108,6 @@ Only used for the data.frame method.}
 the p-values for each comparison. Default is \code{"p.adj"} (adjusted p-values).
 Only used for the data.frame method. Can also be \code{"p_value"} or any other
 column name containing numeric p-values.}
-
-\item{remove_space}{Logical. If \code{TRUE}, removes spaces from comparison strings.
-Default is \code{FALSE} for the data.frame method to preserve original formatting.
-Set to \code{TRUE} if your group names contain spaces and you want compact comparisons.}
 
 \item{formula}{An R model \code{\link[stats:formula]{stats::formula()}} with two possible formats:
 \itemize{
@@ -144,11 +159,14 @@ automatically detect and handle hyphens in group names by:
 An informational message is shown when this occurs. To suppress it, use
 \code{quiet_hyphen_warning = TRUE}.
 
-\strong{Formula Method Limitation:}
+\strong{Formula and DescTools Method Limitations:}
 The formula method (e.g., \code{make_cld(p_value ~ comparison, data = df)}) has
 limited support for group names with hyphens because it receives pre-formatted
 comparison strings where the separator hyphens cannot be reliably distinguished
-from hyphens within group names.
+from hyphens within group names. DescTools methods also receive comparison
+strings rather than separate group names: they require exactly one hyphen
+separating two non-empty names and error on ambiguous labels. Use separate
+group columns if names contain hyphens.
 
 \strong{Best Practice for Hyphenated Group Names:}
 Use the data.frame method with \code{gr1_col} and \code{gr2_col} parameters. This method

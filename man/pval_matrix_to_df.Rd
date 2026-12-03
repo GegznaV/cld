@@ -41,11 +41,11 @@ cld::pval_matrix_to_df(m)
 \item \code{\link[=as_cld]{as_cld()}} for converting other formats to cld_object
 }
 
-Other helper functions: 
-\code{\link{as_cld}()}
+Other helper functions:
+\code{\link[=as_cld]{as_cld()}}
 
-Other data conversion functions: 
-\code{\link{as_cld}()}
+Other data conversion functions:
+\code{\link[=as_cld]{as_cld()}}
 }
 \concept{data conversion functions}
 \concept{data_conversion}

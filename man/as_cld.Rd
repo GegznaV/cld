@@ -63,11 +63,11 @@ as_cld(letters_vec)
 \item \link{cld_methods} for other cld_object methods
 }
 
-Other helper functions: 
-\code{\link{pval_matrix_to_df}()}
+Other helper functions:
+\code{\link[=pval_matrix_to_df]{pval_matrix_to_df()}}
 
-Other data conversion functions: 
-\code{\link{pval_matrix_to_df}()}
+Other data conversion functions:
+\code{\link[=pval_matrix_to_df]{pval_matrix_to_df()}}
 }
 \concept{data conversion functions}
 \concept{data_conversion}
