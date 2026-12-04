@@ -85,10 +85,14 @@ test_that("make_cld.data.frame remove_space parameter works", {
     p.adj = c(0.01, 0.05)
   )
   
-  result <- make_cld(df, remove_space = TRUE, incomplete = "partial")
-  
-  expect_s3_class(result, "cld_object")
-  # With remove_space=TRUE, spaces should be preserved in group names
-  # (remove_space applies to comparison strings, not group names themselves)
-  expect_true("Group A" %in% result$group || "GroupA" %in% result$group)
+  result_keep <- make_cld(df, remove_space = FALSE, incomplete = "partial")
+  result_remove <- make_cld(df, remove_space = TRUE, incomplete = "partial")
+
+  expect_s3_class(result_keep, "cld_object")
+  expect_setequal(result_keep$group, c("Group A", "Group B", "Group C"))
+  expect_setequal(result_remove$group, c("Group A", "Group B", "Group C"))
+  expect_equal(
+    result_keep[order(result_keep$group), ],
+    result_remove[order(result_remove$group), ]
+  )
 })

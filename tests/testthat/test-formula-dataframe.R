@@ -81,3 +81,61 @@ test_that("make_cld.data.frame works with fully custom column names", {
   expect_true(all(c("A", "B", "C") %in% result$group))
 })
 
+test_that("pairwise CLD semantics agree across input formats", {
+  groups <- c("Plant-based", "Control", "Synthetic")
+  pairs <- data.frame(
+    group1 = c(groups[1], groups[1], groups[2]),
+    group2 = c(groups[2], groups[3], groups[3]),
+    p.adj = c(0.01, 0.05, 0.8)
+  )
+
+  matrix_p <- matrix(
+    NA_real_, nrow = 3, ncol = 3,
+    dimnames = list(groups, groups)
+  )
+  diag(matrix_p) <- 1
+  for (i in seq_len(nrow(pairs))) {
+    matrix_p[pairs$group1[i], pairs$group2[i]] <- pairs$p.adj[i]
+    matrix_p[pairs$group2[i], pairs$group1[i]] <- pairs$p.adj[i]
+  }
+
+  triangular <- matrix(
+    NA_real_, nrow = 3, ncol = 3,
+    dimnames = list(groups, groups)
+  )
+  for (i in seq_len(nrow(pairs))) {
+    row_index <- match(pairs$group2[i], groups)
+    col_index <- match(pairs$group1[i], groups)
+    triangular[row_index, col_index] <- pairs$p.adj[i]
+  }
+
+  results <- list(
+    data_frame = make_cld(pairs, alpha = 0.05),
+    matrix = make_cld(matrix_p, alpha = 0.05),
+    pairwise_pval_df = make_cld(pval_matrix_to_df(triangular), alpha = 0.05),
+    formula = make_cld(p.adj ~ group1 + group2, data = pairs, alpha = 0.05),
+    reversed = make_cld(pairs, alpha = 0.05, reversed = TRUE),
+    swapped = make_cld(pairs, alpha = 0.05, swap_compared_names = TRUE)
+  )
+
+  shares_letter <- function(result, group1, group2) {
+    first <- strsplit(result$cld[match(group1, result$group)],
+                      "", fixed = TRUE)[[1]]
+    second <- strsplit(result$cld[match(group2, result$group)],
+                       "", fixed = TRUE)[[1]]
+    length(intersect(first, second)) > 0
+  }
+
+  for (result in results) {
+    expect_equal(attr(result, "alpha"), 0.05)
+    expect_equal(attr(result, "n_comparisons"), 3)
+    expect_equal(attr(result, "n_significant"), 1)
+    for (i in seq_len(nrow(pairs))) {
+      expect_identical(
+        shares_letter(result, pairs$group1[i], pairs$group2[i]),
+        pairs$p.adj[i] >= 0.05
+      )
+    }
+  }
+})
+

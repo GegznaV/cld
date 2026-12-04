@@ -199,37 +199,6 @@ test_that("make_cld.formula warns about multiple hyphens in comparisons", {
 })
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-test_that("make_cld.formula with hyphenated names still has limitation", {
-  # Formula method works with comparison strings, so it still has limitations
-  # when parsing group names from comparison strings with multiple hyphens
-  my_data <- data.frame(
-    Comparison = c(
-      "Plant-based - Synthetic (K-6)",
-      "Plant-based - Synthetic (A-9)",
-      "Synthetic (K-6) - Synthetic (A-9)"
-    ),
-    p.adjust = c(0.001, 0.002, 0.850),
-    stringsAsFactors = FALSE
-  )
-
-  # Formula method limitation: When comparison strings are pre-formatted with
-  # hyphens as separators (e.g., "Plant-based - Synthetic (K-6)"), we cannot
-  # reliably distinguish separator hyphens from hyphens within group names.
-  # This is a fundamental limitation of the formula interface.
-  # 
-  # Recommended alternatives for hyphenated group names:
-  # 1. Use data.frame method with gr1_col/gr2_col (works automatically)
-  # 2. Use matrix method (works automatically)
-  # 3. Use different separator in formula (e.g., " vs " with swap_vs=TRUE)
-  # 4. Replace hyphens in group names before creating comparisons
-  
-  skip("Formula method has limited support for hyphenated group names - see documentation")
-  
-  # If we were to run this, it would fail with:
-  # Error: Names must contain exactly one '-' each
-  # This is expected because multcompView sees multiple hyphens and can't parse them
-})
-
 test_that("formula method workaround 1: use alternative separator", {
   # WORKAROUND 1: Use a different separator like " vs " instead of "-"
   # This works when you can control the comparison string format

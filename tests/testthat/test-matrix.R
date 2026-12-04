@@ -32,6 +32,13 @@ test_that("`make_cld.matrix` validates input", {
   rownames(m2) <- c("A", "B")
   colnames(m2) <- c("C", "D")
   expect_error(make_cld(m2), "do not match")
+
+  # Missing or duplicated labels cannot identify comparison pairs reliably.
+  m3 <- matrix(c(1, 0.5, 0.5, 1), nrow = 2)
+  expect_error(make_cld(m3), "unique, non-empty")
+
+  dimnames(m3) <- list(c("A", "A"), c("A", "A"))
+  expect_error(make_cld(m3), "unique, non-empty")
 })
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
