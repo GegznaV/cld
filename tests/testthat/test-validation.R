@@ -95,6 +95,7 @@ test_that("p-values must be numeric, finite, and within their valid range", {
 
   invalid_values <- list(
     c("1e-4", "0.5", "0.8"),
+    c(0.5 + 0i, 0.5 + 0i, 0.8 + 0i),
     c(-0.1, 0.5, 0.8),
     c(0.5, 1.1, 0.8),
     c(0.5, Inf, 0.8),

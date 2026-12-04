@@ -144,8 +144,8 @@ make_cld_df <- function(
     comparison <- gsub(sep, "-", comparison, fixed = TRUE)
   }
 
-  if (!is.numeric(p_value) || !is.null(dim(p_value))) {
-    stop("p-values must be supplied as a numeric vector.", call. = FALSE)
+  if (!is.numeric(p_value) || is.complex(p_value) || !is.null(dim(p_value))) {
+    stop("p-values must be supplied as a real numeric vector.", call. = FALSE)
   }
   if (length(p_value) != length(comparison)) {
     stop("The number of p-values must match the number of comparisons.",
