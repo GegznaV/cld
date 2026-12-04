@@ -74,6 +74,10 @@ to receive an informational message.
 \item \code{na_action} - How to handle missing p-values: \code{"error"} (default),
 \code{"omit"} with a warning, or \code{"not_significant"} to explicitly assume
 missing comparisons are not significant.
+\item \code{incomplete} - How to handle untested group pairs: \code{"warn"} (default),
+\code{"error"}, \code{"one_vs_all"} for a specified control group, or \code{"partial"}
+to explicitly accept another incomplete comparison set.
+\item \code{control_group} - Required with \code{incomplete = "one_vs_all"}.
 }}
 
 \item{alpha}{Numeric value between 0 and 1. The significance level (alpha) for determining
@@ -144,6 +148,8 @@ replaced with underscores, useful for maintaining alignment in output
 
 The rows are ordered according to the group names. Groups with the same letter(s)
 do not differ significantly at the specified alpha level.
+When comparisons are incomplete, printing the result states their scope;
+untested pairs must not be interpreted as nonsignificant.
 }
 \description{
 Creates a compact letter display for results of pair-wise comparisons

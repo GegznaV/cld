@@ -155,8 +155,11 @@ test_that("make_cld.data.frame preserves parentheses when no hyphens in names", 
     stringsAsFactors = FALSE
   )
 
-  result <- make_cld(
-    df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj"
+  expect_warning(
+    result <- make_cld(
+      df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj"
+    ),
+    "Control.*compared with all remaining groups"
   )
 
   expect_s3_class(result, "cld_object")
@@ -462,7 +465,8 @@ test_that("multiple hyphens in group names are handled automatically", {
   )
 
   expect_silent(
-    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
+    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2",
+                       p_val_col = "p.adj", incomplete = "partial")
   )
 
   expect_s3_class(result, "cld_object")
@@ -481,7 +485,8 @@ test_that("groups with only hyphens now work", {
   )
 
   expect_silent(
-    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
+    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2",
+                       p_val_col = "p.adj", incomplete = "partial")
   )
 
   expect_s3_class(result, "cld_object")
@@ -498,7 +503,8 @@ test_that("hyphens at start or end are handled", {
   )
 
   expect_silent(
-    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
+    result <- make_cld(df, gr1_col = "group1", gr2_col = "group2",
+                       p_val_col = "p.adj", incomplete = "partial")
   )
 
   expect_true("-Start" %in% result$group)

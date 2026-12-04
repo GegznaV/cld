@@ -22,7 +22,10 @@ test_that("`make_cld.PostHocTest` works with DunnettTest", {
   data(PlantGrowth, package = "datasets")
   obj2 <- DescTools::DunnettTest(weight ~ group, data = PlantGrowth)
 
-  result <- make_cld(obj2)
+  expect_warning(
+    result <- make_cld(obj2),
+    "ctrl.*compared with all remaining groups"
+  )
 
   expect_s3_class(result, "cld_object")
   expect_equal(nrow(result), 3)
@@ -135,7 +138,8 @@ test_that("DescTools results preserve spaces and comparison relationships", {
 
   for (obj in results) {
     p_values <- obj[[1]][, "pval"]
-    result <- make_cld(obj, alpha = 0.05, remove_space = FALSE)
+    result <- make_cld(obj, alpha = 0.05, remove_space = FALSE,
+                       incomplete = "partial")
     expect_setequal(result$group, levels(data$group))
     expect_desctools_pairs(result, p_values)
     expect_equal(attr(result, "alpha"), 0.05)
@@ -299,7 +303,7 @@ test_that("DescTools matrix results retain missing tested comparisons", {
 
   expect_error(make_cld(obj), "p-values contain NA")
   expect_warning(
-    result <- make_cld(obj, na_action = "omit"),
+    result <- make_cld(obj, na_action = "omit", incomplete = "partial"),
     "1 comparison was omitted"
   )
   expect_equal(attr(result, "n_comparisons"), 2)

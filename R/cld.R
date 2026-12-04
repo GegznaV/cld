@@ -49,6 +49,10 @@
 #'   * `na_action` - How to handle missing p-values: `"error"` (default),
 #'     `"omit"` with a warning, or `"not_significant"` to explicitly assume
 #'     missing comparisons are not significant.
+#'   * `incomplete` - How to handle untested group pairs: `"warn"` (default),
+#'     `"error"`, `"one_vs_all"` for a specified control group, or `"partial"`
+#'     to explicitly accept another incomplete comparison set.
+#'   * `control_group` - Required with `incomplete = "one_vs_all"`.
 #'
 #' @param data A data frame with p-values and names of comparisons. This argument
 #'   is required when `obj` is a formula. The data frame should contain at least
@@ -104,6 +108,8 @@
 #'
 #' The rows are ordered according to the group names. Groups with the same letter(s)
 #' do not differ significantly at the specified alpha level.
+#' When comparisons are incomplete, printing the result states their scope;
+#' untested pairs must not be interpreted as nonsignificant.
 #'
 #' @family compact letter display functions
 #' @family main functions

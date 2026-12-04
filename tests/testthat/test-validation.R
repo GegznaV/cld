@@ -125,7 +125,7 @@ test_that("na_action explicitly controls missing p-values", {
 
   expect_error(make_cld(df), "p-values contain NA")
   expect_warning(
-    omitted <- make_cld(df, na_action = "omit"),
+    omitted <- make_cld(df, na_action = "omit", incomplete = "partial"),
     "1 comparison was omitted"
   )
   expect_equal(attr(omitted, "n_comparisons"), 2)
@@ -166,7 +166,7 @@ test_that("matrix p-value paths preserve missing tested comparisons", {
 
   expect_error(make_cld(matrix_p), "p-values contain NA")
   expect_warning(
-    result <- make_cld(matrix_p, na_action = "omit"),
+    result <- make_cld(matrix_p, na_action = "omit", incomplete = "partial"),
     "1 comparison was omitted"
   )
   expect_equal(attr(result, "n_comparisons"), 2)
@@ -177,7 +177,47 @@ test_that("matrix p-value paths preserve missing tested comparisons", {
   pairwise$p.value["linseed", "casein"] <- NA_real_
   expect_error(make_cld(pairwise), "p-values contain NA")
   expect_warning(
-    make_cld(pairwise, na_action = "omit"),
+    make_cld(pairwise, na_action = "omit", incomplete = "partial"),
     "1 comparison was omitted"
   )
+})
+
+test_that("incomplete pairwise results warn, error, or require explicit scope", {
+  one_vs_all <- data.frame(
+    group1 = c("Control", "Control"),
+    group2 = c("Low", "High"),
+    p.adj = c(0.01, 0.02)
+  )
+
+  expect_warning(
+    warned <- make_cld(one_vs_all),
+    "Control.*compared with all remaining groups"
+  )
+  expect_identical(attr(warned, "comparison_scope"), "one_vs_all")
+  expect_identical(attr(warned, "control_group"), "Control")
+
+  expect_error(
+    make_cld(one_vs_all, incomplete = "error"),
+    "Only 2 of 3"
+  )
+  expect_silent(
+    explicit <- make_cld(
+      one_vs_all, incomplete = "one_vs_all", control_group = "Control"
+    )
+  )
+  expect_identical(attr(explicit, "comparison_scope"), "one_vs_all")
+  expect_error(
+    make_cld(one_vs_all, incomplete = "one_vs_all", control_group = "Low"),
+    "exactly one comparison"
+  )
+
+  partial <- data.frame(
+    group1 = c("A", "B", "C"),
+    group2 = c("B", "C", "D"),
+    p.adj = c(0.01, 0.02, 0.03)
+  )
+  expect_silent(explicit_partial <- make_cld(partial, incomplete = "partial"))
+  expect_identical(attr(explicit_partial, "comparison_scope"), "partial")
+  expect_equal(attr(explicit_partial, "n_tested_pairs"), 3)
+  expect_equal(attr(explicit_partial, "n_possible_pairs"), 6)
 })

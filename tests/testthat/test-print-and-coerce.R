@@ -22,6 +22,29 @@ test_that("print.cld_object displays correct structure", {
 })
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test_that("print.cld_object reports incomplete comparison scope", {
+  comparisons <- data.frame(
+    group1 = c("Control", "Control"),
+    group2 = c("Low", "High"),
+    p.adj = c(0.01, 0.02)
+  )
+  result <- suppressWarnings(make_cld(comparisons))
+  output <- capture.output(print(result))
+
+  expect_true(any(grepl("Control vs all remaining groups", output, fixed = TRUE)))
+
+  partial <- data.frame(
+    group1 = c("A", "B", "C"),
+    group2 = c("B", "C", "D"),
+    p.adj = c(0.01, 0.02, 0.03)
+  )
+  partial_result <- make_cld(partial, incomplete = "partial")
+  partial_output <- capture.output(print(partial_result))
+  expect_true(any(grepl("untested pairs are unknown, not nonsignificant",
+                        partial_output, fixed = TRUE)))
+})
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 test_that("print.cld_object returns object invisibly", {
   obj <- pairwise.t.test(PlantGrowth$weight, PlantGrowth$group)
   result <- make_cld(obj)

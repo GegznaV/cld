@@ -6,6 +6,9 @@
 * Validate that p-values are numeric and within `[0, 1]`. Choose how missing
   p-values are handled with `na_action`: error by default, omit with a warning,
   or explicitly treat them as not significant.
+* Detect incomplete comparison sets. Warn by default, optionally error, or
+  explicitly use `incomplete = "one_vs_all"` or `incomplete = "partial"`.
+  Printed CLDs identify one-vs-all or partial comparison scope.
 * Support `DescTools::ConoverTest()` and `DescTools::DunnTest()` results with
   `out.list = FALSE`. For a two-group Conover result, supply `group_names` because
   DescTools does not retain the group names.

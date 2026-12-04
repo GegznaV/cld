@@ -55,6 +55,34 @@ print.cld_object <- function(x, ...) {
   # Print as data frame without row names
   print(as.data.frame(x), row.names = FALSE, ...)
 
+  scope <- attr(x, "comparison_scope")
+  if (identical(scope, "one_vs_all")) {
+    cat(
+      "\nComparison scope: ", attr(x, "control_group"),
+      " vs all remaining groups.\n",
+      sep = ""
+    )
+  } else if (identical(scope, "partial")) {
+    n_tested <- attr(x, "n_tested_pairs")
+    n_possible <- attr(x, "n_possible_pairs")
+    if (!is.null(n_possible) && !is.na(n_possible)) {
+      cat(
+        "\nComparison scope: Partial (", n_tested, " of ", n_possible,
+        " possible pairs); untested pairs are unknown, not nonsignificant.\n",
+        sep = ""
+      )
+    } else {
+      cat(
+        "\nComparison scope: Partial; untested pairs are unknown, not nonsignificant.\n",
+        sep = ""
+      )
+    }
+  } else if (identical(scope, "unknown")) {
+    cat(
+      "\nComparison scope could not be verified from the comparison labels.\n"
+    )
+  }
+
   invisible(x)
 }
 

@@ -26,6 +26,145 @@ extract_data <- function(formula, data = NULL, ...) {
   stats::model.frame(formula, data, ...)
 }
 
+check_comparison_scope <- function(
+  comparison, gr1 = NULL, gr2 = NULL,
+  incomplete, control_group = NULL
+) {
+  if (!is.null(gr1) && !is.null(gr2)) {
+    left <- as.character(gr1)
+    right <- as.character(gr2)
+  } else {
+    parts <- strsplit(comparison, "-", fixed = TRUE)
+    can_parse <- !anyNA(comparison) &&
+      all(vapply(parts, length, integer(1)) == 2L) &&
+      all(vapply(parts, function(x) all(nzchar(x)), logical(1)))
+    if (!can_parse) {
+      if (incomplete == "error") {
+        stop(
+          "Cannot verify comparison coverage from these labels; ",
+          "supply separate group columns.",
+          call. = FALSE
+        )
+      }
+      if (incomplete == "one_vs_all") {
+        stop(
+          "The one_vs_all mode requires separately identifiable group names.",
+          call. = FALSE
+        )
+      }
+      return(list(
+        scope = if (incomplete == "partial") "partial" else "unknown",
+        n_tested = length(comparison),
+        n_possible = NA_integer_,
+        control_group = NULL
+      ))
+    }
+    left <- vapply(parts, `[`, character(1), 1)
+    right <- vapply(parts, `[`, character(1), 2)
+  }
+
+  groups <- unique(c(left, right))
+  if (length(groups) < 2L || anyNA(groups) || any(!nzchar(groups))) {
+    stop("Comparisons must identify at least two non-empty groups.",
+         call. = FALSE)
+  }
+
+  left_index <- match(left, groups)
+  right_index <- match(right, groups)
+  if (any(left_index == right_index)) {
+    stop("Each comparison must involve two distinct groups.", call. = FALSE)
+  }
+  pair_keys <- paste(
+    pmin(left_index, right_index),
+    pmax(left_index, right_index),
+    sep = ":"
+  )
+  pair_keys <- unique(pair_keys)
+  n_possible <- length(groups) * (length(groups) - 1L) / 2L
+  n_tested <- length(pair_keys)
+
+  if (n_tested == n_possible) {
+    if (incomplete == "one_vs_all") {
+      stop("The one_vs_all mode requires an incomplete all-vs-one comparison set.",
+           call. = FALSE)
+    }
+    return(list(
+      scope = "all_pairs",
+      n_tested = n_tested,
+      n_possible = n_possible,
+      control_group = NULL
+    ))
+  }
+
+  degrees <- tabulate(c(left_index, right_index), nbins = length(groups))
+  hubs <- which(degrees == length(groups) - 1L)
+  is_one_vs_all <- length(groups) > 2L && length(hubs) == 1L &&
+    all(degrees[-hubs] == 1L) && n_tested == length(groups) - 1L
+  selected_control <- NULL
+
+  if (incomplete == "error") {
+    stop(
+      "Only ", n_tested, " of ", n_possible,
+      " pairwise comparisons were supplied; untested pairs are unknown.",
+      call. = FALSE
+    )
+  }
+  if (incomplete == "one_vs_all") {
+    checkmate::assert_string(control_group, min.chars = 1)
+    selected_control <- match(control_group, groups)
+    expected_keys <- paste(
+      pmin(selected_control, seq_along(groups)[-selected_control]),
+      pmax(selected_control, seq_along(groups)[-selected_control]),
+      sep = ":"
+    )
+    if (is.na(selected_control) || !is_one_vs_all ||
+        !setequal(pair_keys, expected_keys)) {
+      stop(
+        "The one_vs_all mode requires exactly one comparison between ",
+        "control_group and every other group.",
+        call. = FALSE
+      )
+    }
+    return(list(
+      scope = "one_vs_all",
+      n_tested = n_tested,
+      n_possible = n_possible,
+      control_group = control_group
+    ))
+  }
+  if (incomplete == "partial") {
+    return(list(
+      scope = "partial",
+      n_tested = n_tested,
+      n_possible = n_possible,
+      control_group = NULL
+    ))
+  }
+
+  if (is_one_vs_all) {
+    selected_control <- groups[hubs]
+    warning(
+      "Only group '", selected_control,
+      "' was compared with all remaining groups; other pairs were not tested.",
+      call. = FALSE
+    )
+    scope <- "one_vs_all"
+  } else {
+    warning(
+      "Only ", n_tested, " of ", n_possible,
+      " pairwise comparisons were supplied; untested pairs are unknown.",
+      call. = FALSE
+    )
+    scope <- "partial"
+  }
+
+  list(
+    scope = scope,
+    n_tested = n_tested,
+    n_possible = n_possible,
+    control_group = selected_control
+  )
+}
 
 # Helper function: Check if matrix is square --------------------------------
 #

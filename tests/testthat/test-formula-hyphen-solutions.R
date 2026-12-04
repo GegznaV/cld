@@ -164,7 +164,9 @@ test_that("sep parameter works for groups without hyphens (semicolon separator)"
   )
   
   expect_silent(
-    result <- make_cld(p_value ~ comparison, data = df, sep = ";")
+    result <- make_cld(
+      p_value ~ comparison, data = df, sep = ";", incomplete = "partial"
+    )
   )
   
   expect_s3_class(result, "cld_object")
@@ -183,7 +185,9 @@ test_that("sep parameter works for groups without hyphens (vertical bar separato
   )
   
   expect_silent(
-    result <- make_cld(p_value ~ comparison, data = df, sep = "|")
+    result <- make_cld(
+      p_value ~ comparison, data = df, sep = "|", incomplete = "partial"
+    )
   )
   
   expect_s3_class(result, "cld_object")

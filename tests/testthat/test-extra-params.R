@@ -60,7 +60,8 @@ test_that("print_comp and cleaning options (swap_vs, swap_colon, remove_equal, r
   comps_eq <- c("A - B = 0", "A - C = 0", "B - C = 0")
   out_eq <- capture.output(
     cld:::make_cld_df(comparison = comps_eq, p_value = pvals,
-      threshold = 0.05, remove_equal = TRUE, print_comp = TRUE)
+      threshold = 0.05, remove_equal = TRUE, print_comp = TRUE,
+      incomplete = "partial")
   )
   expect_false(any(grepl("=", out_eq)))
 
@@ -68,7 +69,8 @@ test_that("print_comp and cleaning options (swap_vs, swap_colon, remove_equal, r
   comps_space <- c("A - B", "A - C", "B - C")
   out_space <- capture.output(
     cld:::make_cld_df(comparison = comps_space, p_value = pvals,
-      threshold = 0.05, remove_space = TRUE, print_comp = TRUE)
+      threshold = 0.05, remove_space = TRUE, print_comp = TRUE,
+      incomplete = "partial")
   )
   # Expect to see the compact form A-B (no spaces) and not the spaced form
   expect_true(any(grepl("A-B", out_space)))
@@ -83,7 +85,7 @@ test_that("make_cld.data.frame remove_space parameter works", {
     p.adj = c(0.01, 0.05)
   )
   
-  result <- make_cld(df, remove_space = TRUE)
+  result <- make_cld(df, remove_space = TRUE, incomplete = "partial")
   
   expect_s3_class(result, "cld_object")
   # With remove_space=TRUE, spaces should be preserved in group names

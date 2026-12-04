@@ -23,6 +23,12 @@
 #'   `"omit"` the comparison with a warning, or `"not_significant"` to
 #'   explicitly assume the comparison is not significant. The latter is a
 #'   user-supplied assumption, not a conclusion from the missing test result.
+#' @param incomplete What to do when some group pairs were not compared:
+#'   `"warn"` (default), `"error"`, `"one_vs_all"` for an explicitly selected
+#'   control group compared with every other group, or `"partial"` to accept
+#'   another incomplete comparison set.
+#' @param control_group Required with `incomplete = "one_vs_all"`; the group
+#'   compared with every other group.
 #' @param print_comp Logical. If `TRUE`, prints the comparison names. Default is `FALSE`.
 #' @param remove_space Logical. If `TRUE`, removes spaces from comparison strings.
 #'   Default is `TRUE`.
@@ -79,10 +85,18 @@ make_cld_df <- function(
   swap_compared_names = FALSE,
   quiet_hyphen_warning = TRUE,
   na_action    = c("error", "omit", "not_significant"),
+  incomplete   = c("warn", "error", "one_vs_all", "partial"),
+  control_group = NULL,
   sep          = "-",
   ...
 ) {
   na_action <- match.arg(na_action)
+  incomplete <- match.arg(incomplete)
+  checkmate::assert_string(control_group, min.chars = 1, null.ok = TRUE)
+  if (!is.null(control_group) && incomplete != "one_vs_all") {
+    stop("control_group can only be used with incomplete = 'one_vs_all'.",
+         call. = FALSE)
+  }
 
   # Extract variables from formula if provided
   if (!is.null(formula)) {
@@ -93,10 +107,14 @@ make_cld_df <- function(
   # Handle case where gr1 and gr2 are provided instead of comparison
   group_map <- NULL
   display_comparison <- NULL
+  scope_gr1 <- NULL
+  scope_gr2 <- NULL
 
   if (!is.null(gr1) && !is.null(gr2)) {
     gr1 <- as.character(gr1)
     gr2 <- as.character(gr2)
+    scope_gr1 <- gr1
+    scope_gr2 <- gr2
     all_groups <- unique(c(gr1, gr2))
     if (has_hyphens_in_names(all_groups)) {
       if (!quiet_hyphen_warning) {
@@ -158,6 +176,10 @@ make_cld_df <- function(
       )
       comparison <- comparison[!missing_p]
       p_value <- p_value[!missing_p]
+      if (!is.null(scope_gr1)) {
+        scope_gr1 <- scope_gr1[!missing_p]
+        scope_gr2 <- scope_gr2[!missing_p]
+      }
       if (!is.null(display_comparison)) {
         display_comparison <- display_comparison[!missing_p]
       }
@@ -221,6 +243,14 @@ make_cld_df <- function(
     comparison <- paste0(part_2, "-", part_1)
   }
 
+  scope_info <- check_comparison_scope(
+    comparison = comparison,
+    gr1 = scope_gr1,
+    gr2 = scope_gr2,
+    incomplete = incomplete,
+    control_group = control_group
+  )
+
   # Name the significant differences vector
   names(significant_difference) <- comparison
 
@@ -258,6 +288,12 @@ make_cld_df <- function(
   # Map group names if a mapping is provided
   if (!is.null(group_map)) {
     res$group <- unname(group_map[res$group])
+  }
+  attr(res, "comparison_scope") <- scope_info$scope
+  attr(res, "n_tested_pairs") <- scope_info$n_tested
+  attr(res, "n_possible_pairs") <- scope_info$n_possible
+  if (!is.null(scope_info$control_group)) {
+    attr(res, "control_group") <- scope_info$control_group
   }
 
   # Store metadata as attributes
