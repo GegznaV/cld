@@ -15,6 +15,8 @@
   contradictory duplicates.
 * Align shared letters to the same position in `as_cld()` output, treating each
   character in `cld` as one letter and preserving a supplied `spaced_cld`.
+* Preserve missing letters as `NA` in generated `spaced_cld` values and handle
+  empty inputs without warnings.
 * Support `DescTools::ConoverTest()` and `DescTools::DunnTest()` results with
   `out.list = FALSE`. For a two-group Conover result, supply `group_names` because
   DescTools does not retain the group names.

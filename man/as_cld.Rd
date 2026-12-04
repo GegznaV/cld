@@ -29,7 +29,8 @@ containing three columns:
 \item \code{spaced_cld} - Character. A monospaced version of the CLD where spaces are
 replaced with underscores. In \code{cld}, each character represents one letter;
 shared letters are aligned to the same position. An existing \code{spaced_cld}
-column is preserved as supplied.
+column is preserved as supplied. Missing \code{cld} values remain missing, and
+empty input produces an empty \code{spaced_cld} column.
 }
 }
 \description{

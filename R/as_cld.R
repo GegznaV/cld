@@ -14,7 +14,8 @@
 #' * `spaced_cld` - Character. A monospaced version of the CLD where spaces are
 #'   replaced with underscores. In `cld`, each character represents one letter;
 #'   shared letters are aligned to the same position. An existing `spaced_cld`
-#'   column is preserved as supplied.
+#'   column is preserved as supplied. Missing `cld` values remain missing, and
+#'   empty input produces an empty `spaced_cld` column.
 #'
 #' @details
 #' The `as_cld()` function provides a way to convert various formats to
@@ -64,23 +65,20 @@ as_cld.data.frame <- function(x, ...) {
 
   # Create spaced_cld if not present
   if (!"spaced_cld" %in% names(x)) {
-    if (anyNA(x$cld)) {
-      max_len <- max(nchar(x$cld))
-      x$spaced_cld <- vapply(x$cld, function(letters) {
-        spaces_needed <- max_len - nchar(letters)
-        paste0(strrep("_", floor(spaces_needed / 2)),
-          letters,
-          strrep("_", ceiling(spaces_needed / 2)))
-      }, character(1))
-    } else {
-      letter_sets <- strsplit(x$cld, "", fixed = TRUE)
-      letter_order <- unique(unlist(letter_sets, use.names = FALSE))
-      spaced <- vapply(letter_sets, function(letters) {
-        paste0(ifelse(letter_order %in% letters, letter_order, " "),
+    cld_values <- as.character(x$cld)
+    letter_sets <- lapply(cld_values, function(letters) {
+      if (is.na(letters)) character(0) else strsplit(letters, "", fixed = TRUE)[[1]]
+    })
+    letter_order <- unique(unlist(letter_sets, use.names = FALSE))
+    spaced <- vapply(seq_along(cld_values), function(i) {
+      if (is.na(cld_values[i])) {
+        NA_character_
+      } else {
+        paste0(ifelse(letter_order %in% letter_sets[[i]], letter_order, " "),
                collapse = "")
-      }, character(1))
-      x$spaced_cld <- gsub(" ", "_", spaced, fixed = TRUE)
-    }
+      }
+    }, character(1))
+    x$spaced_cld <- gsub(" ", "_", spaced, fixed = TRUE)
   }
 
   # Ensure correct column order

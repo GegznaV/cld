@@ -38,6 +38,23 @@ test_that("as_cld.data.frame creates spaced_cld if missing", {
 })
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test_that("as_cld preserves missing letters and handles empty data frames", {
+  df <- data.frame(
+    group = c("A", "B", "C"),
+    cld = c("a", NA_character_, "bc")
+  )
+
+  result <- as_cld(df)
+  expect_identical(result$spaced_cld, c("a__", NA_character_, "_bc"))
+
+  empty <- data.frame(group = character(), cld = character())
+  expect_silent(empty_result <- as_cld(empty))
+  expect_equal(nrow(empty_result), 0)
+  expect_type(empty_result$spaced_cld, "character")
+  expect_length(empty_result$spaced_cld, 0)
+})
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 test_that("as_cld.data.frame preserves existing spaced_cld", {
   df <- data.frame(
     group = c("A", "B", "C"),
