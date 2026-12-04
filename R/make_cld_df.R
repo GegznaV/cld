@@ -191,9 +191,6 @@ make_cld_df <- function(
     }
   }
 
-  # Identify significant differences
-  significant_difference <- p_value < threshold
-
   # Clean up comparison strings (only apply these if not already processed gr1/gr2)
   if (is.null(gr1) && is.null(gr2)) {
     if (remove_space) {
@@ -242,6 +239,18 @@ make_cld_df <- function(
     part_2 <- sub("^.*?-", "", comparison)
     comparison <- paste0(part_2, "-", part_1)
   }
+
+  keep <- deduplicate_pairwise_comparisons(comparison, p_value)
+  comparison <- comparison[keep]
+  p_value <- p_value[keep]
+  if (!is.null(scope_gr1)) {
+    scope_gr1 <- scope_gr1[keep]
+    scope_gr2 <- scope_gr2[keep]
+  }
+  if (!is.null(display_comparison)) {
+    display_comparison <- display_comparison[keep]
+  }
+  significant_difference <- p_value < threshold
 
   scope_info <- check_comparison_scope(
     comparison = comparison,

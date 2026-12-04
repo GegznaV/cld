@@ -11,6 +11,8 @@
   Printed CLDs identify one-vs-all or partial comparison scope.
 * Accept either triangle of a pairwise p-value matrix and reject matrices with
   conflicting values for the same pair.
+* Collapse duplicate pairwise comparisons with matching p-values and reject
+  contradictory duplicates.
 * Support `DescTools::ConoverTest()` and `DescTools::DunnTest()` results with
   `out.list = FALSE`. For a two-group Conover result, supply `group_names` because
   DescTools does not retain the group names.

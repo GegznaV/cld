@@ -221,3 +221,28 @@ test_that("incomplete pairwise results warn, error, or require explicit scope", 
   expect_equal(attr(explicit_partial, "n_tested_pairs"), 3)
   expect_equal(attr(explicit_partial, "n_possible_pairs"), 6)
 })
+
+test_that("duplicate pairs collapse only when their p-values agree", {
+  duplicated <- data.frame(
+    group1 = c("A", "B", "A", "B"),
+    group2 = c("B", "A", "C", "C"),
+    p.adj = c(0.8, 0.8, 0.01, 0.01)
+  )
+
+  result <- make_cld(duplicated)
+  expect_equal(attr(result, "n_comparisons"), 3)
+  expect_equal(attr(result, "n_significant"), 2)
+
+  conflicting <- duplicated
+  conflicting$p.adj[2] <- 0.02
+  expect_error(make_cld(conflicting), "Conflicting p-values")
+
+  hyphenated <- data.frame(
+    group1 = c("Plant-based", "Control"),
+    group2 = c("Control", "Plant-based"),
+    p.adj = c(0.8, 0.8)
+  )
+  expect_silent(hyphenated_result <- make_cld(hyphenated))
+  expect_equal(attr(hyphenated_result, "n_comparisons"), 1)
+  expect_setequal(hyphenated_result$group, c("Plant-based", "Control"))
+})

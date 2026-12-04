@@ -166,6 +166,48 @@ check_comparison_scope <- function(
   )
 }
 
+deduplicate_pairwise_comparisons <- function(comparison, p_value) {
+  if (anyNA(comparison) || any(!nzchar(comparison))) {
+    stop("Comparison labels must be non-empty and non-missing.",
+         call. = FALSE)
+  }
+  parts <- strsplit(comparison, "-", fixed = TRUE)
+  can_parse <- !anyNA(comparison) &&
+    all(vapply(parts, length, integer(1)) == 2L) &&
+    all(vapply(parts, function(x) all(nzchar(x)), logical(1)))
+
+  if (can_parse) {
+    groups <- unique(unlist(parts, use.names = FALSE))
+    left <- vapply(parts, `[`, character(1), 1)
+    right <- vapply(parts, `[`, character(1), 2)
+    left_index <- match(left, groups)
+    right_index <- match(right, groups)
+    keys <- paste(pmin(left_index, right_index), pmax(left_index, right_index),
+                  sep = ":")
+  } else {
+    left <- comparison
+    right <- comparison
+    keys <- comparison
+  }
+
+  unique_keys <- unique(keys)
+  keep <- integer(length(unique_keys))
+  for (i in seq_along(unique_keys)) {
+    indices <- which(keys == unique_keys[i])
+    values <- p_value[indices]
+    if (any(values != values[1])) {
+      stop(
+        "Conflicting p-values were supplied for the same pair ('",
+        left[indices[1]], "' and '", right[indices[1]], "').",
+        call. = FALSE
+      )
+    }
+    keep[i] <- indices[1]
+  }
+
+  keep
+}
+
 square_pval_matrix_to_df <- function(x) {
   if (!is_square_matrix(x)) {
     stop("This function works with square matrices only.", call. = FALSE)
