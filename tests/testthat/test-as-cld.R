@@ -30,8 +30,11 @@ test_that("as_cld.data.frame creates spaced_cld if missing", {
   result <- as_cld(df)
 
   expect_true("spaced_cld" %in% names(result))
-  expect_equal(nchar(result$spaced_cld[1]), nchar(result$spaced_cld[2]))
-  expect_equal(nchar(result$spaced_cld[2]), nchar(result$spaced_cld[3]))
+  expect_equal(result$spaced_cld, c("ab_", "_b_", "abc"))
+  expect_identical(
+    strsplit(result$spaced_cld[1], "", fixed = TRUE)[[1]][2],
+    strsplit(result$spaced_cld[2], "", fixed = TRUE)[[1]][2]
+  )
 })
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -115,6 +118,7 @@ test_that("as_cld.character works with complex letter combinations", {
 
   expect_equal(result$group, c("Treatment1", "Treatment2", "Treatment3", "Treatment4"))
   expect_equal(result$cld, c("a", "ab", "bc", "c"))
+  expect_equal(result$spaced_cld, c("a__", "ab_", "_bc", "__c"))
   expect_equal(nrow(result), 4)
 })
 

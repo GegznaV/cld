@@ -13,6 +13,8 @@
   conflicting values for the same pair.
 * Collapse duplicate pairwise comparisons with matching p-values and reject
   contradictory duplicates.
+* Align shared letters to the same position in `as_cld()` output, treating each
+  character in `cld` as one letter and preserving a supplied `spaced_cld`.
 * Support `DescTools::ConoverTest()` and `DescTools::DunnTest()` results with
   `out.list = FALSE`. For a two-group Conover result, supply `group_names` because
   DescTools does not retain the group names.

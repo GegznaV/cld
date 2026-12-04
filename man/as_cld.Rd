@@ -27,7 +27,9 @@ containing three columns:
 \item \code{group} - Character. The names of the groups
 \item \code{cld} - Character. The compact letter display for each group
 \item \code{spaced_cld} - Character. A monospaced version of the CLD where spaces are
-replaced with underscores, useful for maintaining alignment in output
+replaced with underscores. In \code{cld}, each character represents one letter;
+shared letters are aligned to the same position. An existing \code{spaced_cld}
+column is preserved as supplied.
 }
 }
 \description{
