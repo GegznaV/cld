@@ -8,12 +8,16 @@
 #'
 #' @param x A numeric matrix containing p-values. If the matrix has no column or row names,
 #'   they will be assigned sequential numbers. The matrix can be symmetric (with diagonal
-#'   and upper/lower triangle) or triangular. `NA` values are removed from the output.
+#'   and upper/lower triangle) or triangular.
+#' @param na.rm Logical. If `TRUE` (default), remove rows with missing values.
+#'   Set to `FALSE` to retain missing p-values for a downstream `make_cld()`
+#'   call with an explicit `na_action`.
 #'
 #' @return A data frame of class `c("pairwise_pval_df", "data.frame")` with columns:
 #' * `gr1` - names from the columns of the matrix
 #' * `gr2` - names from the rows of the matrix
-#' * `p_values` - the corresponding p-values from the matrix (excluding `NA` values)
+#' * `p_values` - the corresponding p-values; missing values are excluded by default
+#'   or retained when `na.rm = FALSE`
 #'
 #' @family helper functions
 #' @family data conversion functions
@@ -36,7 +40,9 @@
 #' # Convert to data frame
 #' cld::pval_matrix_to_df(m)
 #' @importFrom stats complete.cases
-pval_matrix_to_df <- function(x) {
+pval_matrix_to_df <- function(x, na.rm = TRUE) {
+  checkmate::assert_flag(na.rm)
+
   if (is.null(colnames(x))) colnames(x) <- seq_len(ncol(x))
   if (is.null(rownames(x))) rownames(x) <- seq_len(nrow(x))
 
@@ -46,7 +52,9 @@ pval_matrix_to_df <- function(x) {
     p_values = c(x)
   )
 
-  df <- df[stats::complete.cases(df), ]
+  if (na.rm) {
+    df <- df[stats::complete.cases(df), ]
+  }
 
   structure(df, class = c("pairwise_pval_df", "data.frame"))
 }

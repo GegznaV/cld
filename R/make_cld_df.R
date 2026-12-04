@@ -19,6 +19,10 @@
 #' @param threshold Numeric value between 0 and 1. The significance threshold
 #'   (alpha level) for determining significant differences. Comparisons with
 #'   p-values below this threshold are marked as significant. Default is 0.05.
+#' @param na_action How to handle missing p-values: `"error"` (default),
+#'   `"omit"` the comparison with a warning, or `"not_significant"` to
+#'   explicitly assume the comparison is not significant. The latter is a
+#'   user-supplied assumption, not a conclusion from the missing test result.
 #' @param print_comp Logical. If `TRUE`, prints the comparison names. Default is `FALSE`.
 #' @param remove_space Logical. If `TRUE`, removes spaces from comparison strings.
 #'   Default is `TRUE`.
@@ -74,9 +78,12 @@ make_cld_df <- function(
   reversed     = FALSE,
   swap_compared_names = FALSE,
   quiet_hyphen_warning = TRUE,
+  na_action    = c("error", "omit", "not_significant"),
   sep          = "-",
   ...
 ) {
+  na_action <- match.arg(na_action)
+
   # Extract variables from formula if provided
   if (!is.null(formula)) {
     p_value    <- data[[all.vars(formula[[2]])[1]]]
@@ -117,6 +124,49 @@ make_cld_df <- function(
     # If we have comparison strings with a custom separator, convert them to use hyphens
     # Split on custom separator, reassemble with hyphens
     comparison <- gsub(sep, "-", comparison, fixed = TRUE)
+  }
+
+  if (!is.numeric(p_value) || !is.null(dim(p_value))) {
+    stop("p-values must be supplied as a numeric vector.", call. = FALSE)
+  }
+  if (length(p_value) != length(comparison)) {
+    stop("The number of p-values must match the number of comparisons.",
+         call. = FALSE)
+  }
+  if (any(is.nan(p_value)) || any(is.infinite(p_value))) {
+    stop("p-values must be finite numbers or NA.", call. = FALSE)
+  }
+  if (any(p_value < 0 | p_value > 1, na.rm = TRUE)) {
+    stop("p-values must be between 0 and 1.", call. = FALSE)
+  }
+
+  missing_p <- is.na(p_value)
+  if (any(missing_p)) {
+    if (na_action == "error") {
+      stop(
+        "p-values contain NA. Set na_action = 'omit' or ",
+        "na_action = 'not_significant' to choose how to handle them.",
+        call. = FALSE
+      )
+    }
+    if (na_action == "omit") {
+      warning(
+        sum(missing_p), " comparison",
+        if (sum(missing_p) == 1L) " was" else "s were",
+        " omitted because the p-value is missing.",
+        call. = FALSE
+      )
+      comparison <- comparison[!missing_p]
+      p_value <- p_value[!missing_p]
+      if (!is.null(display_comparison)) {
+        display_comparison <- display_comparison[!missing_p]
+      }
+      if (length(p_value) == 0L) {
+        stop("No comparisons with non-missing p-values remain.", call. = FALSE)
+      }
+    } else {
+      p_value[missing_p] <- 1
+    }
   }
 
   # Identify significant differences

@@ -3,6 +3,9 @@
 
 ## New features
 
+* Validate that p-values are numeric and within `[0, 1]`. Choose how missing
+  p-values are handled with `na_action`: error by default, omit with a warning,
+  or explicitly treat them as not significant.
 * Support `DescTools::ConoverTest()` and `DescTools::DunnTest()` results with
   `out.list = FALSE`. For a two-group Conover result, supply `group_names` because
   DescTools does not retain the group names.

@@ -46,6 +46,9 @@
 #'   * `quiet_hyphen_warning` - Logical. Default `TRUE` silently handles group names
 #'     containing hyphens when the groups are available separately. Set to `FALSE`
 #'     to receive an informational message.
+#'   * `na_action` - How to handle missing p-values: `"error"` (default),
+#'     `"omit"` with a warning, or `"not_significant"` to explicitly assume
+#'     missing comparisons are not significant.
 #'
 #' @param data A data frame with p-values and names of comparisons. This argument
 #'   is required when `obj` is a formula. The data frame should contain at least
@@ -253,7 +256,13 @@ make_cld.pairwise.htest <- function(obj, ..., alpha = 0.05) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
 
   m1 <- obj$p.value
-  df <- pval_matrix_to_df(m1)
+  df <- pval_matrix_to_df(m1, na.rm = FALSE)
+  group_order <- unique(c(
+    if (is.null(colnames(m1))) as.character(seq_len(ncol(m1))) else colnames(m1),
+    if (is.null(rownames(m1))) as.character(seq_len(nrow(m1))) else rownames(m1)
+  ))
+  df <- df[match(df$gr2, group_order) > match(df$gr1, group_order),
+           , drop = FALSE]
   res <- make_cld_df(
     gr1          = df$gr1,
     gr2          = df$gr2,
@@ -321,7 +330,20 @@ make_cld.PostHocTest <- function(
       }
       p_matrix[upper.tri(p_matrix, diag = TRUE)] <- NA_real_
     }
-    df <- pval_matrix_to_df(p_matrix)
+    if (use_pmat) {
+      indices <- which(lower.tri(p_matrix))
+      df <- data.frame(
+        gr1 = colnames(p_matrix)[col(p_matrix)[indices]],
+        gr2 = rownames(p_matrix)[row(p_matrix)[indices]],
+        p_values = p_matrix[indices],
+        stringsAsFactors = FALSE
+      )
+    } else {
+      df <- pval_matrix_to_df(p_matrix, na.rm = FALSE)
+      group_order <- unique(c(colnames(p_matrix), rownames(p_matrix)))
+      df <- df[match(df$gr2, group_order) > match(df$gr1, group_order),
+               , drop = FALSE]
+    }
     if (nrow(df) == 0L || any(df$gr1 == df$gr2)) {
       stop("DescTools p-value matrix must contain comparisons between distinct groups.",
            call. = FALSE)
@@ -422,7 +444,7 @@ make_cld.DunnTest <- function(obj, ..., alpha = 0.05) {
 make_cld.formula <- function(obj, ..., data = NULL, alpha = 0.05) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
 
-  data <- extract_data(obj, data)
+  data <- extract_data(obj, data, na.action = stats::na.pass)
   
   # Check if formula uses two group variables (p_value ~ gr1 + gr2)
   # or comparison strings (p_value ~ comparison)
@@ -483,8 +505,13 @@ make_cld.matrix <- function(obj, ..., alpha = 0.05) {
     stop("Matrix is square but its column and row names do not match.", call. = FALSE)
   }
 
-  obj[upper.tri(obj, diag = TRUE)] <- NA
-  df <- pval_matrix_to_df(obj)
+  indices <- which(lower.tri(obj))
+  df <- data.frame(
+    gr1 = colnames(obj)[col(obj)[indices]],
+    gr2 = rownames(obj)[row(obj)[indices]],
+    p_values = obj[indices],
+    stringsAsFactors = FALSE
+  )
   res <- make_cld.pairwise_pval_df(df, ..., alpha = alpha)
   attr(res, "method") <- "matrix"
   res

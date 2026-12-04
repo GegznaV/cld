@@ -71,6 +71,9 @@ Requires \code{gr1_col}, \code{gr2_col}, \code{p_val_col} specification.
 \item \code{quiet_hyphen_warning} - Logical. Default \code{TRUE} silently handles group names
 containing hyphens when the groups are available separately. Set to \code{FALSE}
 to receive an informational message.
+\item \code{na_action} - How to handle missing p-values: \code{"error"} (default),
+\code{"omit"} with a warning, or \code{"not_significant"} to explicitly assume
+missing comparisons are not significant.
 }}
 
 \item{alpha}{Numeric value between 0 and 1. The significance level (alpha) for determining

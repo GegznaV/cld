@@ -288,3 +288,19 @@ test_that("DunnTest uses its p-value matrix for ambiguous hyphenated labels", {
   obj[[1]][1, "pval"] <- 0.123456
   expect_error(make_cld(obj), "inconsistent with pmat")
 })
+
+test_that("DescTools matrix results retain missing tested comparisons", {
+  skip_if_not_installed("DescTools")
+  data <- desctools_test_data(c("A", "B", "C"))
+  obj <- DescTools::ConoverTest(
+    weight ~ group, data = data, out.list = FALSE
+  )
+  obj[[1]][2, 1] <- NA_real_
+
+  expect_error(make_cld(obj), "p-values contain NA")
+  expect_warning(
+    result <- make_cld(obj, na_action = "omit"),
+    "1 comparison was omitted"
+  )
+  expect_equal(attr(result, "n_comparisons"), 2)
+})

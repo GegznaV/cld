@@ -4,19 +4,24 @@
 \alias{pval_matrix_to_df}
 \title{Convert matrix with p-values to data frame}
 \usage{
-pval_matrix_to_df(x)
+pval_matrix_to_df(x, na.rm = TRUE)
 }
 \arguments{
 \item{x}{A numeric matrix containing p-values. If the matrix has no column or row names,
 they will be assigned sequential numbers. The matrix can be symmetric (with diagonal
-and upper/lower triangle) or triangular. \code{NA} values are removed from the output.}
+and upper/lower triangle) or triangular.}
+
+\item{na.rm}{Logical. If \code{TRUE} (default), remove rows with missing values.
+Set to \code{FALSE} to retain missing p-values for a downstream \code{make_cld()}
+call with an explicit \code{na_action}.}
 }
 \value{
 A data frame of class \code{c("pairwise_pval_df", "data.frame")} with columns:
 \itemize{
 \item \code{gr1} - names from the columns of the matrix
 \item \code{gr2} - names from the rows of the matrix
-\item \code{p_values} - the corresponding p-values from the matrix (excluding \code{NA} values)
+\item \code{p_values} - the corresponding p-values; missing values are excluded by default
+or retained when \code{na.rm = FALSE}
 }
 }
 \description{
