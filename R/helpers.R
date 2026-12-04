@@ -166,6 +166,56 @@ check_comparison_scope <- function(
   )
 }
 
+square_pval_matrix_to_df <- function(x) {
+  if (!is_square_matrix(x)) {
+    stop("This function works with square matrices only.", call. = FALSE)
+  }
+  if (is.null(rownames(x)) || is.null(colnames(x)) ||
+      anyNA(rownames(x)) || anyNA(colnames(x)) ||
+      any(!nzchar(rownames(x))) || any(!nzchar(colnames(x))) ||
+      anyDuplicated(rownames(x)) || anyDuplicated(colnames(x))) {
+    stop("Matrix must have unique, non-empty row and column names.",
+         call. = FALSE)
+  }
+  if (!identical(rownames(x), colnames(x))) {
+    stop("Matrix is square but its column and row names do not match.",
+         call. = FALSE)
+  }
+
+  indices <- which(lower.tri(x))
+  row_indices <- row(x)[indices]
+  col_indices <- col(x)[indices]
+  lower <- x[indices]
+  upper <- x[cbind(col_indices, row_indices)]
+
+  if (any(is.nan(lower)) || any(is.nan(upper))) {
+    stop("Matrix p-values must not contain NaN.", call. = FALSE)
+  }
+
+  both_present <- !is.na(lower) & !is.na(upper)
+  if (any(both_present) &&
+      !isTRUE(all.equal(
+        lower[both_present], upper[both_present],
+        tolerance = 1e-8, check.attributes = FALSE
+      ))) {
+    stop(
+      "Matrix must be symmetric for pairs present in both triangles.",
+      call. = FALSE
+    )
+  }
+
+  p_values <- lower
+  lower_missing <- is.na(lower)
+  p_values[lower_missing] <- upper[lower_missing]
+
+  data.frame(
+    gr1 = colnames(x)[col_indices],
+    gr2 = rownames(x)[row_indices],
+    p_values = p_values,
+    stringsAsFactors = FALSE
+  )
+}
+
 # Helper function: Check if matrix is square --------------------------------
 #
 #' Check if matrix is square

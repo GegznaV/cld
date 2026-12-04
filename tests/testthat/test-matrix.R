@@ -62,3 +62,51 @@ test_that("`make_cld.matrix` respects alpha parameter", {
   # At alpha=0.20: more significant differences, so CLDs should differ
   expect_false(identical(as.character(result_005$cld), as.character(result_020$cld)))
 })
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test_that("`make_cld.matrix` validates and reconciles matrix triangles", {
+  lower <- matrix(
+    c(1, 0.01, 0.02,
+      NA_real_, 1, 0.5,
+      NA_real_, NA_real_, 1),
+    nrow = 3,
+    dimnames = list(LETTERS[1:3], LETTERS[1:3])
+  )
+  upper <- t(lower)
+
+  lower_result <- make_cld(lower)
+  upper_result <- make_cld(upper)
+  expect_equal(attr(lower_result, "n_significant"), 2)
+  expect_equal(attr(upper_result, "n_significant"), 2)
+
+  reconciled <- lower
+  reconciled[1, 2] <- 0.01
+  reconciled[1, 3] <- 0.02
+  reconciled[2, 3] <- 0.5
+  expect_equal(
+    attr(make_cld(reconciled), "n_significant"),
+    attr(lower_result, "n_significant")
+  )
+
+  conflicting <- reconciled
+  conflicting[1, 2] <- 0.9
+  expect_error(make_cld(conflicting), "symmetric")
+})
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test_that("`make_cld.matrix` applies NA handling only to unfilled pairs", {
+  p_values <- matrix(
+    c(1, NA_real_, 0.02,
+      NA_real_, 1, 0.5,
+      0.02, 0.5, 1),
+    nrow = 3,
+    dimnames = list(LETTERS[1:3], LETTERS[1:3])
+  )
+
+  expect_error(make_cld(p_values), "p-values contain NA")
+  expect_warning(
+    result <- make_cld(p_values, na_action = "omit", incomplete = "partial"),
+    "1 comparison was omitted"
+  )
+  expect_equal(attr(result, "n_comparisons"), 2)
+})

@@ -9,6 +9,8 @@
 * Detect incomplete comparison sets. Warn by default, optionally error, or
   explicitly use `incomplete = "one_vs_all"` or `incomplete = "partial"`.
   Printed CLDs identify one-vs-all or partial comparison scope.
+* Accept either triangle of a pairwise p-value matrix and reject matrices with
+  conflicting values for the same pair.
 * Support `DescTools::ConoverTest()` and `DescTools::DunnTest()` results with
   `out.list = FALSE`. For a two-group Conover result, supply `group_names` because
   DescTools does not retain the group names.

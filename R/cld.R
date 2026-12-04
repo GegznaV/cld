@@ -35,7 +35,7 @@
 #'     Requires `gr1_col`, `gr2_col`, `p_val_col` specification.
 #'   * `PostHocTest` - from package **DescTools** (e.g., `ConoverTest`, `DunnettTest`)
 #'   * `DunnTest` - from package **DescTools**
-#'   * `matrix` - symmetric matrices of p-values
+#'   * `matrix` - square matrices of p-values, either symmetric or triangular
 #'   * `formula` - interface for data frames
 #'   * `pairwise_pval_df` - output from [pval_matrix_to_df()]
 #'
@@ -110,6 +110,8 @@
 #' do not differ significantly at the specified alpha level.
 #' When comparisons are incomplete, printing the result states their scope;
 #' untested pairs must not be interpreted as nonsignificant.
+#' Matrix inputs may contain one triangle or both. When both values for a pair
+#' are present, they must agree; if only one is present, that value is used.
 #'
 #' @family compact letter display functions
 #' @family main functions
@@ -503,21 +505,7 @@ make_cld.matrix <- function(obj, ..., alpha = 0.05) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
   checkmate::assert_matrix(obj, mode = "numeric")
 
-  if (!is_square_matrix(obj)) {
-    stop("This function works with square matrices only.", call. = FALSE)
-  }
-
-  if (!all(colnames(obj) == rownames(obj))) {
-    stop("Matrix is square but its column and row names do not match.", call. = FALSE)
-  }
-
-  indices <- which(lower.tri(obj))
-  df <- data.frame(
-    gr1 = colnames(obj)[col(obj)[indices]],
-    gr2 = rownames(obj)[row(obj)[indices]],
-    p_values = obj[indices],
-    stringsAsFactors = FALSE
-  )
+  df <- square_pval_matrix_to_df(obj)
   res <- make_cld.pairwise_pval_df(df, ..., alpha = alpha)
   attr(res, "method") <- "matrix"
   res

@@ -58,7 +58,7 @@ Currently supported object classes:
 Requires \code{gr1_col}, \code{gr2_col}, \code{p_val_col} specification.
 \item \code{PostHocTest} - from package \strong{DescTools} (e.g., \code{ConoverTest}, \code{DunnettTest})
 \item \code{DunnTest} - from package \strong{DescTools}
-\item \code{matrix} - symmetric matrices of p-values
+\item \code{matrix} - square matrices of p-values, either symmetric or triangular
 \item \code{formula} - interface for data frames
 \item \code{pairwise_pval_df} - output from \code{\link[=pval_matrix_to_df]{pval_matrix_to_df()}}
 }}
@@ -150,6 +150,8 @@ The rows are ordered according to the group names. Groups with the same letter(s
 do not differ significantly at the specified alpha level.
 When comparisons are incomplete, printing the result states their scope;
 untested pairs must not be interpreted as nonsignificant.
+Matrix inputs may contain one triangle or both. When both values for a pair
+are present, they must agree; if only one is present, that value is used.
 }
 \description{
 Creates a compact letter display for results of pair-wise comparisons
