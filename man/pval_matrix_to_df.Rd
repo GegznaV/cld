@@ -32,13 +32,32 @@ pairwise comparisons and need to convert it to a long-format data frame for
 further analysis or for use with \code{\link[=make_cld]{make_cld()}}.
 }
 \examples{
-# Create a matrix of p-values
-m <- matrix(c(NA, 0.05, 0.01, 0.05, NA, 0.03, 0.01, 0.03, NA), nrow = 3)
-colnames(m) <- c("A", "B", "C")
-rownames(m) <- c("A", "B", "C")
+# Create a triangular matrix of pairwise p-values
+m <- matrix(
+  NA_real_,
+  nrow = 3,
+  ncol = 3,
+  dimnames = list(c("A", "B", "C"), c("A", "B", "C"))
+)
+m[2, 1] <- 0.05
+m[3, 1] <- 0.01
+m[3, 2] <- 0.03
 
-# Convert to data frame
-cld::pval_matrix_to_df(m)
+# Convert to pairwise data and create a display
+pairs <- cld::pval_matrix_to_df(m)
+pairs
+cld::make_cld(pairs)
+
+# Keep an NA comparison for an explicit downstream NA policy
+cross_p <- matrix(
+  c(0.01, 0.05, NA_real_, 0.8),
+  nrow = 2,
+  dimnames = list(c("Control", "Low"), c("High", "Reference"))
+)
+pairs <- cld::pval_matrix_to_df(cross_p, na.rm = FALSE)
+cld::make_cld(
+  pairs, na_action = "not_significant", incomplete = "partial"
+)
 }
 \seealso{
 \itemize{
