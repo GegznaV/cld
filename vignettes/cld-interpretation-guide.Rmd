@@ -22,10 +22,11 @@ library(cld)
 
 A Compact Letter Display (CLD) visualizes multiple pairwise comparison results in a compact format by assigning letters to groups:
 
-- **Groups sharing at least one letter** are **NOT significantly different**
-- **Groups with no shared letters** are **significantly different**
+- **Groups sharing at least one letter** were **not found to differ significantly** in the supplied results
+- **Groups with no shared letters** were found to **differ significantly**
 
 This convention is widely used in agricultural research, biology, and statistics to present post-hoc test results.
+A nonsignificant comparison is not proof that the groups are equivalent.
 
 ## Basic Example
 
@@ -38,14 +39,17 @@ cld_result
 
 **Interpretation:**
 
-- Groups with shared letters  → **not significantly different**, e.g.:
+- Groups with shared letters → **not found to differ significantly**, e.g.:
     - `casein` (a) and `sunflower` (a) share letter "a"
     - `linseed` (bc) and `meatmeal` (ac) share letter "c"
     - `horsebean` (b) and `linseed` (bc) share letter "b"
-- Groups with no shared letters  → **significantly different**, e.g.:
+- Groups with no shared letters → **found to differ significantly**, e.g.:
     - `horsebean` (b) and `soybean` (c) share no letters
     - `horsebean` (b) and `sunflower` (a) share no letters
     - `casein` (a) and `horsebean` (b) share no letters
+
+The letters do not indicate which group has the larger value or rank groups by
+their means or medians.
 
 ## Common Patterns
 
@@ -82,15 +86,20 @@ data3 <- data.frame(
 make_cld(pairwise.t.test(data3$value, data3$group))
 ```
 
+These simulated patterns illustrate possible displays; exact letters depend on
+the p-values and comparison procedure.
+
 ## Spaced CLD Format
 
 The `spaced_cld` column aligns letters vertically using underscores (`_`) for spaces, making patterns easier to visualize in monospaced fonts.
+Underscores are alignment padding, not additional letters.
 
 ## Statistical Considerations
 
 ### Significance Level (Alpha)
 
-Lower alpha values are more conservative, resulting in fewer significant differences:
+Lower alpha values are more conservative, resulting in fewer significant differences.
+Function `make_cld()` treats a comparison as significant when `p < alpha`; `p == alpha` is not significant:
 
 ```{r alpha-comparison}
 result <- pairwise.wilcox.test(chickwts$weight, chickwts$feed, exact = FALSE)
@@ -111,6 +120,7 @@ make_cld(result, alpha = 0.001)  # Very stringent
 ### Multiple Comparison Adjustment
 
 P-value adjustment methods (Bonferroni, Holm, FDR, etc.) control Type I error inflation and can significantly impact results. Use the `p.adjust.method` argument in your pairwise test function.
+Function `make_cld()` summarizes the supplied p-values; it does not adjust them itself.
 
 ## Common Misinterpretations
 
@@ -118,8 +128,6 @@ P-value adjustment methods (Bonferroni, Holm, FDR, etc.) control Type I error in
 ✅ **Correct:** Letters indicate grouping, not magnitude or rank. They only show which groups differ statistically.  
 
 💡 **Tip:** Sort groups by their original means/medians to understand which groups have higher or lower values.
-
-
 
 ## Accessing Metadata
 
@@ -133,6 +141,12 @@ attr(cld_result, "method")          # Statistical method
 attr(cld_result, "n_comparisons")   # Total comparisons
 attr(cld_result, "n_significant")   # Significant comparisons
 ```
+
+## Incomplete Comparisons
+
+When only some group pairs were tested, interpret the display only for those comparisons. 
+Untested pairs are unknown, not nonsignificant. `make_cld()` can report the scope of incomplete results; see the
+[advanced-features guide](cld-advanced-features.html).
 
 ## Quick Reference
 
