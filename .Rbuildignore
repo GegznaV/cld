@@ -5,6 +5,7 @@
 ^README\.Rmd$
 ^README\.html$
 ^TODO\.md$
+^vignettes/.*[.]Rmd$
 ^VIGNETTES_SUMMARY\.md$
 ^_pkgdown\.yml$
 ^\.github$
