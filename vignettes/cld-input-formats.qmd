@@ -1,9 +1,9 @@
 ---
 title: "Supported Input Formats"
-output: rmarkdown::html_document
+format: html
 vignette: >
   %\VignetteIndexEntry{Supported Input Formats}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 ---
 

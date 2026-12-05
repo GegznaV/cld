@@ -1,9 +1,9 @@
 ---
 title: "Understanding and Interpreting Compact Letter Displays"
-output: rmarkdown::html_document
+format: html
 vignette: >
   %\VignetteIndexEntry{Understanding and Interpreting Compact Letter Displays}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 ---
 

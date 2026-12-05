@@ -1,9 +1,9 @@
 ---
 title: "Advanced Features and Customization"
-output: rmarkdown::html_document
+format: html
 vignette: >
   %\VignetteIndexEntry{Advanced Features and Customization}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 ---
 
