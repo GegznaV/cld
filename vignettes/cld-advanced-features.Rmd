@@ -26,7 +26,8 @@ The `make_cld()` function provides several parameters for customizing the output
 
 ### Reverse Letter Ordering
 
-By default, letters are assigned with "a" representing the group with the lowest mean/median. You can reverse this:
+The letters are labels, not a ranking of group means or medians. 
+Argument `reversed` changes the letter ordering only:
 
 ```{r reversed}
 result <- pairwise.wilcox.test(chickwts$weight, chickwts$feed, exact = FALSE)
@@ -58,18 +59,105 @@ make_cld(result, print_comp = TRUE)
 
 ### String Cleaning Options
 
-Control how comparison strings are processed:
+These options are useful when a method supplies comparison strings in a nonstandard format.
+The formula interface accepts a p-value column and a comparison-label column:
 
-```{r string-cleaning, eval=FALSE}
-# Remove spaces from comparison strings
-make_cld(df, remove_space = TRUE)
+```{r string-cleaning}
+df <- data.frame(
+  Comparison = c("A-B", "A-C", "B-C"),
+  p_value = c(0.01, 0.05, 0.8)
+)
 
-# Replace colons with hyphens
-make_cld(df, swap_colon = TRUE)
+# Remove spaces around the comparison separator
+space_data <- transform(df, Comparison = gsub("-", " - ", Comparison))
+make_cld(p_value ~ Comparison, data = space_data, remove_space = TRUE)
 
-# Remove equal signs
-make_cld(df, remove_equal = TRUE)
+# Replace colons, equals signs, or "vs" in comparison labels
+colon_data <- transform(df, Comparison = gsub("-", ":", Comparison))
+make_cld(p_value ~ Comparison, data = colon_data, swap_colon = TRUE)
 
-# Replace "vs" with hyphens
-make_cld(df, swap_vs = TRUE)
+equal_data <- transform(
+  df, Comparison = c("A=B-C", "A=B-D", "C-D")
+)
+make_cld(p_value ~ Comparison, data = equal_data, remove_equal = TRUE)
+
+vs_data <- transform(
+  df, Comparison = c("A vs B", "A vs C", "B vs C")
+)
+make_cld(p_value ~ Comparison, data = vs_data, swap_vs = TRUE)
+```
+
+## Group Names with Hyphens
+
+When group names contain hyphens, prefer separate group columns or a
+two-variable formula. These formats keep the original group names intact:
+
+```{r hyphenated-groups}
+comparisons <- data.frame(
+  group1 = c("Plant-based", "Plant-based", "Control"),
+  group2 = c("Control", "Dose-A", "Dose-A"),
+  p.adj = c(0.01, 0.05, 0.8)
+)
+make_cld(p.adj ~ group1 + group2, data = comparisons)
+```
+
+Single-variable formulas use preformatted comparison strings and cannot
+reliably distinguish the separator from hyphens inside group names. See the
+[input formats guide](cld-input-formats.html#formula-interface) for details.
+
+## Missing p-values
+
+By default, missing p-values cause an error. Choose an explicit policy:
+
+- `na_action = "omit"` removes comparisons with missing p-values and warns.
+- `na_action = "not_significant"` treats them as nonsignificant; this is an
+  assumption, not a test result.
+
+```{r na-action}
+comparisons_with_na <- data.frame(
+  group1 = c("A", "A", "B"),
+  group2 = c("B", "C", "C"),
+  p.adj = c(0.01, NA_real_, 0.8)
+)
+
+make_cld(
+  comparisons_with_na,
+  na_action = "omit",
+  incomplete = "partial"
+)
+make_cld(comparisons_with_na, na_action = "not_significant")
+```
+
+## Incomplete Comparison Sets
+
+When one group has been compared with every other group, state that scope
+explicitly. The printed display reports which group served as the control:
+
+```{r one-vs-all}
+control_comparisons <- data.frame(
+  group1 = c("Control", "Control"),
+  group2 = c("Low", "High"),
+  p.adj = c(0.01, 0.2)
+)
+make_cld(
+  control_comparisons,
+  incomplete = "one_vs_all",
+  control_group = "Control"
+)
+```
+
+For other incomplete sets, use `incomplete = "partial"` only when that scope is
+intentional. Untested pairs are unknown, not nonsignificant. The default warns
+about missing pairs; `incomplete = "error"` rejects incomplete sets.
+
+## Metadata
+
+The returned object stores the alpha level, method, and pair counts:
+
+```{r metadata}
+display <- make_cld(result)
+attr(display, "alpha")
+attr(display, "method")
+attr(display, "n_comparisons")
+attr(display, "n_significant")
 ```
