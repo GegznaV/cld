@@ -203,12 +203,17 @@
 #' }
 #'
 #' # Example 5: Using DescTools objects
-#' \donttest{
-#' obj5 <- DescTools::ConoverTest(weight ~ group, data = PlantGrowth)
-#' cld::make_cld(obj5)
-#' obj5_matrix <- DescTools::ConoverTest(weight ~ group, data = PlantGrowth,
-#'                                       out.list = FALSE)
-#' cld::make_cld(obj5_matrix)
+#' if (requireNamespace("DescTools", quietly = TRUE)) {
+#'   obj5 <- DescTools::ConoverTest(
+#'     weight ~ group, data = PlantGrowth, method = "holm"
+#'   )
+#'   cld::make_cld(obj5)
+#'
+#'   # The matrix output from out.list = FALSE is supported as well.
+#'   obj5_matrix <- DescTools::ConoverTest(
+#'     weight ~ group, data = PlantGrowth, method = "holm", out.list = FALSE
+#'   )
+#'   cld::make_cld(obj5_matrix)
 #' }
 #'
 #' # Example 6: Using rstatix data frames (via data.frame method)
@@ -220,14 +225,14 @@
 #' # Example 7: Using formula interface
 #' my_dataframe <- utils::read.table(
 #'   text = c(
-#'     'Comparison     p_value p.adjust
+#'     'Comparison     p_value p_adjust
 #'     "EE - GB = 0"        1 1.000000
 #'     "EE - CY = 0" 0.001093 0.003279
 #'     "GB - CY = 0" 0.005477 0.008216'
 #'   ),
 #'   header = TRUE
 #' )
-#' cld::make_cld(p.adjust ~ Comparison, data = my_dataframe)
+#' cld::make_cld(p_adjust ~ Comparison, data = my_dataframe)
 #'
 #' # Example 8: Using a symmetric matrix of p-values
 #' # Create matrix
@@ -251,6 +256,34 @@
 #'   p.adj = c(0.001, 0.045, 0.892)
 #' )
 #' cld::make_cld(my_data, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
+#'
+#' # Separate group columns safely support hyphens in group names
+#' hyphenated <- data.frame(
+#'   group1 = c("Plant-based", "Plant-based", "Control"),
+#'   group2 = c("Control", "Synthetic-A", "Synthetic-A"),
+#'   p.adj = c(0.01, 0.05, 0.8)
+#' )
+#' cld::make_cld(p.adj ~ group1 + group2, data = hyphenated)
+#'
+#' # State explicitly when only one control group was compared with all others
+#' control_comparisons <- data.frame(
+#'   group1 = c("Control", "Control"),
+#'   group2 = c("Low", "High"),
+#'   p.adj = c(0.01, 0.2)
+#' )
+#' cld::make_cld(
+#'   control_comparisons,
+#'   incomplete = "one_vs_all",
+#'   control_group = "Control"
+#' )
+#'
+#' # Handling a missing p-value as nonsignificant is an explicit assumption
+#' comparisons_with_na <- data.frame(
+#'   group1 = c("A", "A", "B"),
+#'   group2 = c("B", "C", "C"),
+#'   p.adj = c(0.01, NA_real_, 0.8)
+#' )
+#' cld::make_cld(comparisons_with_na, na_action = "not_significant")
 #'
 make_cld <- function(obj, ..., alpha = 0.05) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
