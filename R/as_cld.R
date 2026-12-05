@@ -41,13 +41,19 @@
 #' # Convert from data frame
 #' df <- data.frame(
 #'   group = c("A", "B", "C"),
-#'   cld = c("a", "b", "b")
+#'   cld = c("a", "ab", "b")
 #' )
 #' as_cld(df)
 #'
 #' # Convert from named character vector
-#' letters_vec <- c(A = "a", B = "b", C = "b")
+#' letters_vec <- c(A = "a", B = "ab", C = "b")
 #' as_cld(letters_vec)
+#'
+#' # Shared letters are aligned in spaced_cld; missing CLDs remain missing
+#' as_cld(data.frame(
+#'   group = c("A", "B", "C", "D"),
+#'   cld = c("a", "ab", "b", NA_character_)
+#' ))
 as_cld <- function(x, ...) {
   UseMethod("as_cld")
 }
