@@ -94,7 +94,8 @@ test_that("metadata attributes work with formula input", {
     p.adjust = c(1.000000, 0.003279, 0.008216)
   )
 
-  result <- make_cld(p.adjust ~ Comparison, data = my_dataframe, alpha = 0.01)
+  result <- make_cld(p.adjust ~ Comparison, data = my_dataframe, alpha = 0.01,
+                     incomplete = "partial")
 
   expect_equal(attr(result, "alpha"), 0.01)
   expect_equal(attr(result, "n_comparisons"), 3)

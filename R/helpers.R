@@ -26,6 +26,237 @@ extract_data <- function(formula, data = NULL, ...) {
   stats::model.frame(formula, data, ...)
 }
 
+check_comparison_scope <- function(
+  comparison, gr1 = NULL, gr2 = NULL,
+  incomplete, control_group = NULL
+) {
+  if (!is.null(gr1) && !is.null(gr2)) {
+    left <- as.character(gr1)
+    right <- as.character(gr2)
+  } else {
+    parts <- strsplit(comparison, "-", fixed = TRUE)
+    can_parse <- !anyNA(comparison) &&
+      all(vapply(parts, length, integer(1)) == 2L) &&
+      all(vapply(parts, function(x) all(nzchar(x)), logical(1)))
+    if (!can_parse) {
+      if (incomplete == "error") {
+        stop(
+          "Cannot verify comparison coverage from these labels; ",
+          "supply separate group columns.",
+          call. = FALSE
+        )
+      }
+      if (incomplete == "one_vs_all") {
+        stop(
+          "The one_vs_all mode requires separately identifiable group names.",
+          call. = FALSE
+        )
+      }
+      return(list(
+        scope = if (incomplete == "partial") "partial" else "unknown",
+        n_tested = length(comparison),
+        n_possible = NA_integer_,
+        control_group = NULL
+      ))
+    }
+    left <- vapply(parts, `[`, character(1), 1)
+    right <- vapply(parts, `[`, character(1), 2)
+  }
+
+  groups <- unique(c(left, right))
+  if (length(groups) < 2L || anyNA(groups) || any(!nzchar(groups))) {
+    stop("Comparisons must identify at least two non-empty groups.",
+         call. = FALSE)
+  }
+
+  left_index <- match(left, groups)
+  right_index <- match(right, groups)
+  if (any(left_index == right_index)) {
+    stop("Each comparison must involve two distinct groups.", call. = FALSE)
+  }
+  pair_keys <- paste(
+    pmin(left_index, right_index),
+    pmax(left_index, right_index),
+    sep = ":"
+  )
+  pair_keys <- unique(pair_keys)
+  n_possible <- length(groups) * (length(groups) - 1L) / 2L
+  n_tested <- length(pair_keys)
+
+  if (n_tested == n_possible) {
+    if (incomplete == "one_vs_all") {
+      stop("The one_vs_all mode requires an incomplete all-vs-one comparison set.",
+           call. = FALSE)
+    }
+    return(list(
+      scope = "all_pairs",
+      n_tested = n_tested,
+      n_possible = n_possible,
+      control_group = NULL
+    ))
+  }
+
+  degrees <- tabulate(c(left_index, right_index), nbins = length(groups))
+  hubs <- which(degrees == length(groups) - 1L)
+  is_one_vs_all <- length(groups) > 2L && length(hubs) == 1L &&
+    all(degrees[-hubs] == 1L) && n_tested == length(groups) - 1L
+  selected_control <- NULL
+
+  if (incomplete == "error") {
+    stop(
+      "Only ", n_tested, " of ", n_possible,
+      " pairwise comparisons were supplied; untested pairs are unknown.",
+      call. = FALSE
+    )
+  }
+  if (incomplete == "one_vs_all") {
+    checkmate::assert_string(control_group, min.chars = 1)
+    selected_control <- match(control_group, groups)
+    expected_keys <- paste(
+      pmin(selected_control, seq_along(groups)[-selected_control]),
+      pmax(selected_control, seq_along(groups)[-selected_control]),
+      sep = ":"
+    )
+    if (is.na(selected_control) || !is_one_vs_all ||
+        !setequal(pair_keys, expected_keys)) {
+      stop(
+        "The one_vs_all mode requires exactly one comparison between ",
+        "control_group and every other group.",
+        call. = FALSE
+      )
+    }
+    return(list(
+      scope = "one_vs_all",
+      n_tested = n_tested,
+      n_possible = n_possible,
+      control_group = control_group
+    ))
+  }
+  if (incomplete == "partial") {
+    return(list(
+      scope = "partial",
+      n_tested = n_tested,
+      n_possible = n_possible,
+      control_group = NULL
+    ))
+  }
+
+  if (is_one_vs_all) {
+    selected_control <- groups[hubs]
+    warning(
+      "Only group '", selected_control,
+      "' was compared with all remaining groups; other pairs were not tested.",
+      call. = FALSE
+    )
+    scope <- "one_vs_all"
+  } else {
+    warning(
+      "Only ", n_tested, " of ", n_possible,
+      " pairwise comparisons were supplied; untested pairs are unknown.",
+      call. = FALSE
+    )
+    scope <- "partial"
+  }
+
+  list(
+    scope = scope,
+    n_tested = n_tested,
+    n_possible = n_possible,
+    control_group = selected_control
+  )
+}
+
+deduplicate_pairwise_comparisons <- function(comparison, p_value) {
+  if (anyNA(comparison) || any(!nzchar(comparison))) {
+    stop("Comparison labels must be non-empty and non-missing.",
+         call. = FALSE)
+  }
+  parts <- strsplit(comparison, "-", fixed = TRUE)
+  can_parse <- !anyNA(comparison) &&
+    all(vapply(parts, length, integer(1)) == 2L) &&
+    all(vapply(parts, function(x) all(nzchar(x)), logical(1)))
+
+  if (can_parse) {
+    groups <- unique(unlist(parts, use.names = FALSE))
+    left <- vapply(parts, `[`, character(1), 1)
+    right <- vapply(parts, `[`, character(1), 2)
+    left_index <- match(left, groups)
+    right_index <- match(right, groups)
+    keys <- paste(pmin(left_index, right_index), pmax(left_index, right_index),
+                  sep = ":")
+  } else {
+    left <- comparison
+    right <- comparison
+    keys <- comparison
+  }
+
+  unique_keys <- unique(keys)
+  keep <- integer(length(unique_keys))
+  for (i in seq_along(unique_keys)) {
+    indices <- which(keys == unique_keys[i])
+    values <- p_value[indices]
+    if (any(values != values[1])) {
+      stop(
+        "Conflicting p-values were supplied for the same pair ('",
+        left[indices[1]], "' and '", right[indices[1]], "').",
+        call. = FALSE
+      )
+    }
+    keep[i] <- indices[1]
+  }
+
+  keep
+}
+
+square_pval_matrix_to_df <- function(x) {
+  if (!is_square_matrix(x)) {
+    stop("This function works with square matrices only.", call. = FALSE)
+  }
+  if (is.null(rownames(x)) || is.null(colnames(x)) ||
+      anyNA(rownames(x)) || anyNA(colnames(x)) ||
+      any(!nzchar(rownames(x))) || any(!nzchar(colnames(x))) ||
+      anyDuplicated(rownames(x)) || anyDuplicated(colnames(x))) {
+    stop("Matrix must have unique, non-empty row and column names.",
+         call. = FALSE)
+  }
+  if (!identical(rownames(x), colnames(x))) {
+    stop("Matrix is square but its column and row names do not match.",
+         call. = FALSE)
+  }
+
+  indices <- which(lower.tri(x))
+  row_indices <- row(x)[indices]
+  col_indices <- col(x)[indices]
+  lower <- x[indices]
+  upper <- x[cbind(col_indices, row_indices)]
+
+  if (any(is.nan(lower)) || any(is.nan(upper))) {
+    stop("Matrix p-values must not contain NaN.", call. = FALSE)
+  }
+
+  both_present <- !is.na(lower) & !is.na(upper)
+  if (any(both_present) &&
+      !isTRUE(all.equal(
+        lower[both_present], upper[both_present],
+        tolerance = 1e-8, check.attributes = FALSE
+      ))) {
+    stop(
+      "Matrix must be symmetric for pairs present in both triangles.",
+      call. = FALSE
+    )
+  }
+
+  p_values <- lower
+  lower_missing <- is.na(lower)
+  p_values[lower_missing] <- upper[lower_missing]
+
+  data.frame(
+    gr1 = colnames(x)[col_indices],
+    gr2 = rownames(x)[row_indices],
+    p_values = p_values,
+    stringsAsFactors = FALSE
+  )
+}
 
 # Helper function: Check if matrix is square --------------------------------
 #

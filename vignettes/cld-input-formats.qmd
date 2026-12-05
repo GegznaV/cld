@@ -1,9 +1,9 @@
 ---
 title: "Supported Input Formats"
-output: rmarkdown::html_document
+format: html
 vignette: >
   %\VignetteIndexEntry{Supported Input Formats}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 ---
 
@@ -27,12 +27,13 @@ The `make_cld()` function works seamlessly with multiple input formats, making i
 | Input Type | Example Packages | Function Examples |
 |------------|-----------------|-------------------|
 | `pairwise.htest` | base R | `pairwise.t.test()`, `pairwise.wilcox.test()` |
-| `PMCMR` / `PMCMRplus` | PMCMR, PMCMRplus | `kwAllPairsConoverTest()`, `dunnTest()` |
+| `PMCMR` / `PMCMRplus` | PMCMR, PMCMRplus | `kwAllPairsConoverTest()`, `kwAllPairsDunnTest()` |
 | `data.frame` (rstatix) | rstatix | `games_howell_test()`, `tukey_hsd()` |
 | `PostHocTest` | DescTools | `ConoverTest()`, `DunnettTest()` |
-| `matrix` | Custom | Symmetric p-value matrices |
+| `matrix` | Custom | Symmetric or triangular p-value matrices |
 | `data.frame` | Custom | Custom comparison data frames |
 | `formula` | Custom | Formula interface for data frames |
+| `pairwise_pval_df` | cld | Output from `pval_matrix_to_df()` |
 
 ## Base R Pairwise Tests
 
@@ -68,6 +69,15 @@ rownames(m) <- colnames(m) <- c("GroupA", "GroupB", "GroupC", "GroupD")
 
 # Generate CLD
 make_cld(m, alpha = 0.05)
+```
+
+To work with a long-format table, convert the matrix with `pval_matrix_to_df()`.
+Its `na.rm = FALSE` option retains missing p-values for an explicit `na_action` policy in `make_cld()`.
+
+```{r example-pairwise-pval-df}
+pairwise_data <- pval_matrix_to_df(m)
+pairwise_data <- pairwise_data[pairwise_data$gr1 != pairwise_data$gr2, ]
+make_cld(pairwise_data, alpha = 0.05)
 ```
 
 ## PMCMRplus (Non-parametric Tests)
@@ -118,6 +128,12 @@ library(DescTools)
 conover_result <- ConoverTest(count ~ spray, data = InsectSprays)
 make_cld(conover_result)
 
+# ConoverTest can also return its p-values as a matrix
+conover_matrix <- ConoverTest(
+  count ~ spray, data = InsectSprays, method = "holm", out.list = FALSE
+)
+make_cld(conover_matrix)
+
 # Dunnett test (comparison to control)
 dunnett_result <- DunnettTest(weight ~ group, data = PlantGrowth)
 make_cld(dunnett_result)
@@ -165,7 +181,9 @@ There are two formula formats available:
 
 ### Single-variable formula (for pre-formatted comparison strings)
 
-No hyphens are allowed in group names when using this format as they are used as separators.
+With the default separator, group names must not contain hyphens.
+When names contain hyphens, prefer the two-variable formula or the structured data-frame
+format below.
 
 ```{r example-formula}
 # Using formula for data frames with comparison strings
@@ -187,7 +205,7 @@ make_cld(p_value ~ Comparison, data = my_data)
 When your group names contain hyphens or special characters, use the two-variable
 formula format which specifies groups separately:
 
-```{r example-formula-two-var, eval=FALSE}
+```{r example-formula-two-var}
 # Data with group names containing hyphens
 my_data2 <- data.frame(
   group1 = c("Treatment-A", "Treatment-A", "Treatment-B"),

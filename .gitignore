@@ -9,3 +9,6 @@ inst/doc
 /docs
 /doc/
 /Meta/
+/AGENTS.md
+/.github/copilot-instructions.md
+/.tmp/

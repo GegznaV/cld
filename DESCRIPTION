@@ -1,6 +1,6 @@
 Package: cld
 Title: Create Compact Letter Display (CLD) for Statistical Comparisons
-Version: 0.0.1
+Version: 0.1.0
 Authors@R: 
     person(given = "Vilmantas",
            family = "Gegzna",
@@ -28,6 +28,7 @@ Suggests:
     knitr,
     PMCMR,
     PMCMRplus,
+    quarto,
     rcompanion,
     rmarkdown,
     rstatix,
@@ -38,7 +39,7 @@ Encoding: UTF-8
 Language: en-US
 LazyData: true
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Depends: 
     R (>= 2.10)
-VignetteBuilder: knitr
+VignetteBuilder: quarto
+Config/roxygen2/version: 8.1.1

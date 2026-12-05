@@ -12,6 +12,10 @@ test_that("`pval_matrix_to_df` works correctly", {
   expect_named(result, c("gr1", "gr2", "p_values"))
   expect_equal(nrow(result), 6) # 9 - 3 NA values
   expect_true(all(!is.na(result$p_values)))
+
+  retained <- pval_matrix_to_df(m, na.rm = FALSE)
+  expect_equal(nrow(retained), length(m))
+  expect_equal(sum(is.na(retained$p_values)), 3)
 })
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

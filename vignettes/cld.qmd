@@ -1,9 +1,9 @@
 ---
 title: "Getting Started with cld"
-output: rmarkdown::html_vignette
+format: html
 vignette: >
   %\VignetteIndexEntry{Getting Started with cld}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 ---
 
@@ -24,26 +24,28 @@ The **cld** package provides an easy and consistent way to create compact letter
 
 ## Why Use cld?
 
-🔄 **Universal compatibility** - Works with outputs from base R, PMCMRplus, rstatix, DescTools, and custom data frames  
+🔄 **Broad input support** - Works with outputs from base R, PMCMRplus, rstatix, DescTools, and custom data frames  
 🎯 **One function** - `make_cld()` handles all input types automatically  
 📊 **Publication-ready** - Generate clean, professional statistical grouping labels  
 📝 **Informative** - Stores metadata (alpha, method, comparison counts) for transparency  
-🛠️ **Well-tested** - 500+ tests ensuring reliability across all methods  
+🛠️ **Tested** - Unit tests cover the supported methods and input edge cases  
 
 ## Interpretation Rules
 
-❌ At least one **shared letter** → Groups are **NOT** significantly different  
-✅ **No shared letters** → Groups **ARE** significantly different  
+❌ At least one **shared letter** → Groups were **not found to differ significantly**  
+✅ **No shared letters** → Groups **differ significantly** in the supplied pairwise results  
 
 **Examples:**
 
 - ❌ Groups with "c" and "c" share letter "c" → difference is not significant
 - ❌ Groups with "a" and "ab" share letter "a" → difference is not significant
-- ❌ Groups "ab" and "bc"  share letter "b" → difference is not significant
-- ❌ Groups "abc" and "bcd"  share letters "b", and "c" → difference is not significant
+- ❌ Groups "ab" and "bc" share letter "b" → difference is not significant
+- ❌ Groups "abc" and "bcd" share letters "b" and "c" → difference is not significant
 - ✅ Groups with "a" and "c" share no letters → significant difference
 - ✅ Groups with "abd" and "ce" share no letters → significant difference
 
+Shared letters do not establish that groups are equivalent, and the letters do
+not rank groups by their means or medians.
 
 ## Quick Start
 
@@ -135,3 +137,12 @@ make_cld(result, alpha = 0.05)
 # More stringent (alpha = 0.01)
 make_cld(result, alpha = 0.01)
 ```
+
+## Additional Input and Comparison Options
+
+Use separate group columns or a two-variable formula when group names contain
+hyphens. For missing p-values and incomplete comparison sets, choose an
+explicit handling policy rather than inferring results for untested pairs.
+
+See the [supported input formats](cld-input-formats.html) and
+[advanced-features guide](cld-advanced-features.html) for examples.

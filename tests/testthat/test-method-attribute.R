@@ -96,7 +96,8 @@ test_that("make_cld.formula stores 'method' attribute", {
     p.adjust = c(1.000000, 0.003279, 0.008216)
   )
 
-  result <- make_cld(p.adjust ~ Comparison, data = my_dataframe)
+  result <- make_cld(p.adjust ~ Comparison, data = my_dataframe,
+                     incomplete = "partial")
 
   expect_true(!is.null(attr(result, "method")))
   expect_equal(attr(result, "method"), "formula")

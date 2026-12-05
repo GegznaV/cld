@@ -12,7 +12,10 @@
 #' * `group` - Character. The names of the groups
 #' * `cld` - Character. The compact letter display for each group
 #' * `spaced_cld` - Character. A monospaced version of the CLD where spaces are
-#'   replaced with underscores, useful for maintaining alignment in output
+#'   replaced with underscores. In `cld`, each character represents one letter;
+#'   shared letters are aligned to the same position. An existing `spaced_cld`
+#'   column is preserved as supplied. Missing `cld` values remain missing, and
+#'   empty input produces an empty `spaced_cld` column.
 #'
 #' @details
 #' The `as_cld()` function provides a way to convert various formats to
@@ -38,13 +41,19 @@
 #' # Convert from data frame
 #' df <- data.frame(
 #'   group = c("A", "B", "C"),
-#'   cld = c("a", "b", "b")
+#'   cld = c("a", "ab", "b")
 #' )
 #' as_cld(df)
 #'
 #' # Convert from named character vector
-#' letters_vec <- c(A = "a", B = "b", C = "b")
+#' letters_vec <- c(A = "a", B = "ab", C = "b")
 #' as_cld(letters_vec)
+#'
+#' # Shared letters are aligned in spaced_cld; missing CLDs remain missing
+#' as_cld(data.frame(
+#'   group = c("A", "B", "C", "D"),
+#'   cld = c("a", "ab", "b", NA_character_)
+#' ))
 as_cld <- function(x, ...) {
   UseMethod("as_cld")
 }
@@ -62,14 +71,20 @@ as_cld.data.frame <- function(x, ...) {
 
   # Create spaced_cld if not present
   if (!"spaced_cld" %in% names(x)) {
-    # Calculate spaced version
-    max_len <- max(nchar(x$cld))
-    x$spaced_cld <- vapply(x$cld, function(letters) {
-      spaces_needed <- max_len - nchar(letters)
-      paste0(strrep("_", floor(spaces_needed / 2)),
-        letters,
-        strrep("_", ceiling(spaces_needed / 2)))
+    cld_values <- as.character(x$cld)
+    letter_sets <- lapply(cld_values, function(letters) {
+      if (is.na(letters)) character(0) else strsplit(letters, "", fixed = TRUE)[[1]]
+    })
+    letter_order <- unique(unlist(letter_sets, use.names = FALSE))
+    spaced <- vapply(seq_along(cld_values), function(i) {
+      if (is.na(cld_values[i])) {
+        NA_character_
+      } else {
+        paste0(ifelse(letter_order %in% letter_sets[[i]], letter_order, " "),
+               collapse = "")
+      }
     }, character(1))
+    x$spaced_cld <- gsub(" ", "_", spaced, fixed = TRUE)
   }
 
   # Ensure correct column order

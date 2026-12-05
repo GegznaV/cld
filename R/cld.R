@@ -35,7 +35,7 @@
 #'     Requires `gr1_col`, `gr2_col`, `p_val_col` specification.
 #'   * `PostHocTest` - from package **DescTools** (e.g., `ConoverTest`, `DunnettTest`)
 #'   * `DunnTest` - from package **DescTools**
-#'   * `matrix` - symmetric matrices of p-values
+#'   * `matrix` - square matrices of p-values, either symmetric or triangular
 #'   * `formula` - interface for data frames
 #'   * `pairwise_pval_df` - output from [pval_matrix_to_df()]
 #'
@@ -43,14 +43,16 @@
 #'   * `reversed` - Logical. If `TRUE`, reverses the letter ordering (default: `FALSE`)
 #'   * `swap_compared_names` - Logical. If `TRUE`, swaps group order in comparisons (default: `FALSE`)
 #'   * `print_comp` - Logical. If `TRUE`, prints comparison names (default: `FALSE`)
-#'   * `sep` - Character. Custom separator for comparison strings (default: `"-"`). Use this
-#'     when your group names contain hyphens. For example, use `sep = ":"` or `sep = ";"`.
-#'     Only applies to single-variable formula method. Not needed for two-variable formula.
-#'   Additional cleaning options (default: `TRUE` for most methods):
-#'   * `remove_space` - Removes spaces from comparison strings
-#'   * `remove_equal` - Removes equal signs from comparison strings
-#'   * `swap_colon` - Replaces colons with hyphens (use `FALSE` if using `:` as separator)
-#'   * `swap_vs` - Replaces "vs" with hyphens (default: `FALSE`)
+#'   * `quiet_hyphen_warning` - Logical. Default `TRUE` silently handles group names
+#'     containing hyphens when the groups are available separately. Set to `FALSE`
+#'     to receive an informational message.
+#'   * `na_action` - How to handle missing p-values: `"error"` (default),
+#'     `"omit"` with a warning, or `"not_significant"` to explicitly assume
+#'     missing comparisons are not significant.
+#'   * `incomplete` - How to handle untested group pairs: `"warn"` (default),
+#'     `"error"`, `"one_vs_all"` for a specified control group, or `"partial"`
+#'     to explicitly accept another incomplete comparison set.
+#'   * `control_group` - Required with `incomplete = "one_vs_all"`.
 #'
 #' @param data A data frame with p-values and names of comparisons. This argument
 #'   is required when `obj` is a formula. The data frame should contain at least
@@ -80,8 +82,22 @@
 #'   Only used for the data.frame method. Can also be `"p_value"` or any other
 #'   column name containing numeric p-values.
 #' @param remove_space Logical. If `TRUE`, removes spaces from comparison strings.
-#'   Default is `FALSE` for the data.frame method to preserve original formatting.
-#'   Set to `TRUE` if your group names contain spaces and you want compact comparisons.
+#'   Default is `FALSE` for the data.frame and DescTools methods. For DescTools,
+#'   all four cleaning options act on group names. Cleaning DescTools group
+#'   names errors if it makes distinct names identical or empty.
+#' @param remove_equal Logical. Removes equal signs from comparison strings.
+#'   Default is `FALSE` for DescTools methods and `TRUE` for comparison strings
+#'   in other methods.
+#' @param swap_colon Logical. Replaces colons with hyphens. Default is `FALSE`
+#'   for DescTools methods and `TRUE` for comparison strings in other methods.
+#' @param swap_vs Logical. Replaces "vs" with hyphens. Default is `FALSE`.
+#' @param sep Character. Separator for comparison strings (default `"-"`).
+#'   Used with single-variable formulas; it does not resolve ambiguity when
+#'   group names themselves contain hyphens. DescTools methods require `"-"`.
+#' @param group_names Optional character vector of unique, non-empty original
+#'   group names for DescTools results. Used to resolve comparison labels; each
+#'   label must identify exactly one pair. Required for a single unnamed p-value
+#'   from `ConoverTest(out.list = FALSE)`, which does not retain its group names.
 #'
 #' @return A data frame of class `c("cld_object", "data.frame")` with three columns:
 #' * `group` - Character. The names of the groups being compared
@@ -92,6 +108,10 @@
 #'
 #' The rows are ordered according to the group names. Groups with the same letter(s)
 #' do not differ significantly at the specified alpha level.
+#' When comparisons are incomplete, printing the result states their scope;
+#' untested pairs must not be interpreted as nonsignificant.
+#' Matrix inputs may contain one triangle or both. When both values for a pair
+#' are present, they must agree; if only one is present, that value is used.
 #'
 #' @family compact letter display functions
 #' @family main functions
@@ -126,18 +146,23 @@
 #' **Automatic Handling:**
 #' Most methods (matrix, data.frame, pairwise.htest, pairwise_pval_df, and others)
 #' automatically detect and handle hyphens in group names by:
-#' 1. Temporarily replacing hyphens with alternative characters (underscore, en-dash, etc.)
-#' 2. Processing the comparisons
-#' 3. Restoring the original hyphens in the output
+#' 1. Assigning unique temporary identifiers to the groups
+#' 2. Processing the comparisons using those identifiers
+#' 3. Restoring the original names in the output
 #'
-#' An informational message is shown when this occurs. To suppress it, use
-#' `quiet_hyphen_warning = TRUE`.
+#' This is silent by default. To show an informational message, use
+#' `quiet_hyphen_warning = FALSE`.
 #'
-#' **Formula Method Limitation:**
+#' **Formula and DescTools Method Limitations:**
 #' The formula method (e.g., `make_cld(p_value ~ comparison, data = df)`) has
 #' limited support for group names with hyphens because it receives pre-formatted
 #' comparison strings where the separator hyphens cannot be reliably distinguished
-#' from hyphens within group names.
+#' from hyphens within group names. DescTools methods can use a structured
+#' p-value matrix, or `group_names` to identify a unique pair for each
+#' comparison label. If neither is available, labels must contain exactly one
+#' separating hyphen. Ambiguous or unmatched labels cause an error.
+#' `ConoverTest(out.list = FALSE)` with two groups loses its names in DescTools;
+#' supply exactly two original names via `group_names` in that case.
 #'
 #' **Best Practice for Hyphenated Group Names:**
 #' Use the data.frame method with `gr1_col` and `gr2_col` parameters. This method
@@ -178,9 +203,17 @@
 #' }
 #'
 #' # Example 5: Using DescTools objects
-#' \donttest{
-#' obj5 <- DescTools::ConoverTest(weight ~ group, data = PlantGrowth)
-#' cld::make_cld(obj5)
+#' if (requireNamespace("DescTools", quietly = TRUE)) {
+#'   obj5 <- DescTools::ConoverTest(
+#'     weight ~ group, data = PlantGrowth, method = "holm"
+#'   )
+#'   cld::make_cld(obj5)
+#'
+#'   # The matrix output from out.list = FALSE is supported as well.
+#'   obj5_matrix <- DescTools::ConoverTest(
+#'     weight ~ group, data = PlantGrowth, method = "holm", out.list = FALSE
+#'   )
+#'   cld::make_cld(obj5_matrix)
 #' }
 #'
 #' # Example 6: Using rstatix data frames (via data.frame method)
@@ -192,14 +225,14 @@
 #' # Example 7: Using formula interface
 #' my_dataframe <- utils::read.table(
 #'   text = c(
-#'     'Comparison     p_value p.adjust
+#'     'Comparison     p_value p_adjust
 #'     "EE - GB = 0"        1 1.000000
 #'     "EE - CY = 0" 0.001093 0.003279
 #'     "GB - CY = 0" 0.005477 0.008216'
 #'   ),
 #'   header = TRUE
 #' )
-#' cld::make_cld(p.adjust ~ Comparison, data = my_dataframe)
+#' cld::make_cld(p_adjust ~ Comparison, data = my_dataframe)
 #'
 #' # Example 8: Using a symmetric matrix of p-values
 #' # Create matrix
@@ -224,6 +257,34 @@
 #' )
 #' cld::make_cld(my_data, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
 #'
+#' # Separate group columns safely support hyphens in group names
+#' hyphenated <- data.frame(
+#'   group1 = c("Plant-based", "Plant-based", "Control"),
+#'   group2 = c("Control", "Synthetic-A", "Synthetic-A"),
+#'   p.adj = c(0.01, 0.05, 0.8)
+#' )
+#' cld::make_cld(p.adj ~ group1 + group2, data = hyphenated)
+#'
+#' # State explicitly when only one control group was compared with all others
+#' control_comparisons <- data.frame(
+#'   group1 = c("Control", "Control"),
+#'   group2 = c("Low", "High"),
+#'   p.adj = c(0.01, 0.2)
+#' )
+#' cld::make_cld(
+#'   control_comparisons,
+#'   incomplete = "one_vs_all",
+#'   control_group = "Control"
+#' )
+#'
+#' # Handling a missing p-value as nonsignificant is an explicit assumption
+#' comparisons_with_na <- data.frame(
+#'   group1 = c("A", "A", "B"),
+#'   group2 = c("B", "C", "C"),
+#'   p.adj = c(0.01, NA_real_, 0.8)
+#' )
+#' cld::make_cld(comparisons_with_na, na_action = "not_significant")
+#'
 make_cld <- function(obj, ..., alpha = 0.05) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
   UseMethod("make_cld", obj)
@@ -236,7 +297,13 @@ make_cld.pairwise.htest <- function(obj, ..., alpha = 0.05) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
 
   m1 <- obj$p.value
-  df <- pval_matrix_to_df(m1)
+  df <- pval_matrix_to_df(m1, na.rm = FALSE)
+  group_order <- unique(c(
+    if (is.null(colnames(m1))) as.character(seq_len(ncol(m1))) else colnames(m1),
+    if (is.null(rownames(m1))) as.character(seq_len(nrow(m1))) else rownames(m1)
+  ))
+  df <- df[match(df$gr2, group_order) > match(df$gr1, group_order),
+           , drop = FALSE]
   res <- make_cld_df(
     gr1          = df$gr1,
     gr2          = df$gr2,
@@ -259,18 +326,145 @@ make_cld.PMCMR <- function(obj, ..., alpha = 0.05) {
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 #' @rdname make_cld
 #' @export
-make_cld.PostHocTest <- function(obj, ..., alpha = 0.05) {
+make_cld.PostHocTest <- function(
+  obj, ..., alpha = 0.05,
+  remove_space = FALSE, remove_equal = FALSE, swap_colon = FALSE,
+  swap_vs = FALSE, sep = "-", group_names = NULL
+) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
+  checkmate::assert_flag(remove_space)
+  checkmate::assert_flag(remove_equal)
+  checkmate::assert_flag(swap_colon)
+  checkmate::assert_flag(swap_vs)
+  checkmate::assert_string(sep)
+  checkmate::assert_character(group_names, min.len = 2, min.chars = 1,
+                              any.missing = FALSE, unique = TRUE, null.ok = TRUE)
 
-  # DescTools PostHocTest objects have results in the first element as a matrix
-  # with p-values in the 'pval' column
-  p_values <- obj[[1]][, "pval"]
+  if (sep != "-") {
+    stop("DescTools comparison labels use '-'; a custom sep is not supported.",
+         call. = FALSE)
+  }
+
+  matrix_output <- identical(attr(obj, "out.list"), FALSE)
+  comparisons <- if (!matrix_output) rownames(obj[[1]]) else NULL
+  use_pmat <- inherits(obj, "DunnTest") && !inherits(obj, "ConoverTest") &&
+    is.matrix(obj$pmat) && (matrix_output && !is.matrix(obj[[1]]) ||
+      !matrix_output && is.null(group_names) && !is.null(comparisons) &&
+      !anyNA(comparisons) &&
+      any(vapply(gregexpr("-", comparisons, fixed = TRUE),
+                 function(x) sum(x > 0) > 1, logical(1))))
+
+  if (use_pmat || matrix_output && is.matrix(obj[[1]])) {
+    p_matrix <- if (use_pmat) obj$pmat else obj[[1]]
+    checkmate::assert_matrix(p_matrix, mode = "numeric")
+    rn <- rownames(p_matrix)
+    cn <- colnames(p_matrix)
+    if (is.null(rn) || is.null(cn) || anyNA(rn) || anyNA(cn) ||
+        any(!nzchar(rn)) || any(!nzchar(cn)) ||
+        anyDuplicated(rn) || anyDuplicated(cn)) {
+      stop("DescTools p-value matrices must have unique, non-empty row and column names.",
+           call. = FALSE)
+    }
+    if (use_pmat) {
+      if (nrow(p_matrix) != ncol(p_matrix) || !identical(rn, cn)) {
+        stop("DescTools pmat must have matching row and column names.", call. = FALSE)
+      }
+      p_matrix[upper.tri(p_matrix, diag = TRUE)] <- NA_real_
+    }
+    if (use_pmat) {
+      indices <- which(lower.tri(p_matrix))
+      df <- data.frame(
+        gr1 = colnames(p_matrix)[col(p_matrix)[indices]],
+        gr2 = rownames(p_matrix)[row(p_matrix)[indices]],
+        p_values = p_matrix[indices],
+        stringsAsFactors = FALSE
+      )
+    } else {
+      df <- pval_matrix_to_df(p_matrix, na.rm = FALSE)
+      group_order <- unique(c(colnames(p_matrix), rownames(p_matrix)))
+      df <- df[match(df$gr2, group_order) > match(df$gr1, group_order),
+               , drop = FALSE]
+    }
+    if (nrow(df) == 0L || any(df$gr1 == df$gr2)) {
+      stop("DescTools p-value matrix must contain comparisons between distinct groups.",
+           call. = FALSE)
+    }
+    if (use_pmat && !matrix_output &&
+        (!identical(comparisons, paste0(df$gr2, "-", df$gr1)) ||
+         !isTRUE(all.equal(unname(obj[[1]][, "pval"]), df$p_values)))) {
+      stop("DescTools comparison labels or p-values are inconsistent with pmat.",
+           call. = FALSE)
+    }
+    pairs <- Map(c, df$gr2, df$gr1)
+    p_values <- df$p_values
+  } else if (matrix_output) {
+    if (!is.numeric(obj[[1]]) || length(obj[[1]]) != 1L ||
+        is.na(obj[[1]]) || length(group_names) != 2L) {
+      stop(
+        "A single DescTools p-value has no group labels; supply exactly two ",
+        "original names using group_names.",
+        call. = FALSE
+      )
+    }
+    pairs <- list(group_names)
+    p_values <- obj[[1]]
+  } else {
+    p_values <- obj[[1]][, "pval"]
+    if (is.null(comparisons) || anyNA(comparisons)) {
+      stop("DescTools comparison labels are missing.", call. = FALSE)
+    }
+    if (is.null(group_names)) {
+      if (any(!grepl("^[^-]+-[^-]+$", comparisons))) {
+        stop(
+          "DescTools comparison labels must contain exactly one '-' between ",
+          "non-empty group names; ambiguous labels cannot be parsed. ",
+          "Supply the original names using group_names.",
+          call. = FALSE
+        )
+      }
+      pairs <- strsplit(comparisons, "-", fixed = TRUE)
+    } else {
+      pairs <- lapply(comparisons, function(label) {
+        positions <- gregexpr("-", label, fixed = TRUE)[[1]]
+        positions <- positions[positions > 0]
+        left <- substr(rep(label, length(positions)), 1L, positions - 1L)
+        right <- substring(rep(label, length(positions)), positions + 1L)
+        valid <- left %in% group_names & right %in% group_names & left != right
+        if (sum(valid) != 1L) {
+          stop("DescTools comparison '", label,
+               "' does not match exactly one pair of group_names.",
+               call. = FALSE)
+        }
+        c(left[valid], right[valid])
+      })
+    }
+  }
+
+  groups <- unique(unlist(pairs, use.names = FALSE))
+  if (!is.null(group_names) && any(!groups %in% group_names)) {
+    stop("group_names must include every group in the DescTools result.",
+         call. = FALSE)
+  }
+  cleaned <- groups
+  if (remove_space) cleaned <- gsub(" ", "", cleaned, fixed = TRUE)
+  if (remove_equal) cleaned <- gsub("=", "", cleaned, fixed = TRUE)
+  if (swap_colon) cleaned <- gsub(":", "-", cleaned, fixed = TRUE)
+  if (swap_vs) cleaned <- gsub("vs", "-", cleaned, fixed = TRUE)
+
+  if (any(!nzchar(cleaned)) || anyDuplicated(cleaned)) {
+    stop(
+      "Cleaning group names would create empty names or make distinct groups ",
+      "the same; change the cleaning options.",
+      call. = FALSE
+    )
+  }
+  group_map <- stats::setNames(cleaned, groups)
 
   res <- make_cld_df(
-    comparison   = names(p_values),
-    p_value      = p_values,
-    threshold    = alpha,
-    remove_space = TRUE,
+    gr1       = unname(group_map[vapply(pairs, `[`, character(1), 1)]),
+    gr2       = unname(group_map[vapply(pairs, `[`, character(1), 2)]),
+    p_value   = p_values,
+    threshold = alpha,
     ...
   )
   attr(res, "method") <- class(obj)[1]
@@ -291,7 +485,7 @@ make_cld.DunnTest <- function(obj, ..., alpha = 0.05) {
 make_cld.formula <- function(obj, ..., data = NULL, alpha = 0.05) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
 
-  data <- extract_data(obj, data)
+  data <- extract_data(obj, data, na.action = stats::na.pass)
   
   # Check if formula uses two group variables (p_value ~ gr1 + gr2)
   # or comparison strings (p_value ~ comparison)
@@ -344,16 +538,7 @@ make_cld.matrix <- function(obj, ..., alpha = 0.05) {
   checkmate::assert_number(alpha, lower = 0, upper = 1)
   checkmate::assert_matrix(obj, mode = "numeric")
 
-  if (!is_square_matrix(obj)) {
-    stop("This function works with square matrices only.", call. = FALSE)
-  }
-
-  if (!all(colnames(obj) == rownames(obj))) {
-    stop("Matrix is square but its column and row names do not match.", call. = FALSE)
-  }
-
-  obj[upper.tri(obj, diag = TRUE)] <- NA
-  df <- pval_matrix_to_df(obj)
+  df <- square_pval_matrix_to_df(obj)
   res <- make_cld.pairwise_pval_df(df, ..., alpha = alpha)
   attr(res, "method") <- "matrix"
   res

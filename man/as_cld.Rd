@@ -27,7 +27,10 @@ containing three columns:
 \item \code{group} - Character. The names of the groups
 \item \code{cld} - Character. The compact letter display for each group
 \item \code{spaced_cld} - Character. A monospaced version of the CLD where spaces are
-replaced with underscores, useful for maintaining alignment in output
+replaced with underscores. In \code{cld}, each character represents one letter;
+shared letters are aligned to the same position. An existing \code{spaced_cld}
+column is preserved as supplied. Missing \code{cld} values remain missing, and
+empty input produces an empty \code{spaced_cld} column.
 }
 }
 \description{
@@ -48,13 +51,19 @@ the standard \code{cld_object} structure. This is particularly useful when:
 # Convert from data frame
 df <- data.frame(
   group = c("A", "B", "C"),
-  cld = c("a", "b", "b")
+  cld = c("a", "ab", "b")
 )
 as_cld(df)
 
 # Convert from named character vector
-letters_vec <- c(A = "a", B = "b", C = "b")
+letters_vec <- c(A = "a", B = "ab", C = "b")
 as_cld(letters_vec)
+
+# Shared letters are aligned in spaced_cld; missing CLDs remain missing
+as_cld(data.frame(
+  group = c("A", "B", "C", "D"),
+  cld = c("a", "ab", "b", NA_character_)
+))
 }
 \seealso{
 \itemize{
@@ -63,11 +72,11 @@ as_cld(letters_vec)
 \item \link{cld_methods} for other cld_object methods
 }
 
-Other helper functions: 
-\code{\link{pval_matrix_to_df}()}
+Other helper functions:
+\code{\link[=pval_matrix_to_df]{pval_matrix_to_df()}}
 
-Other data conversion functions: 
-\code{\link{pval_matrix_to_df}()}
+Other data conversion functions:
+\code{\link[=pval_matrix_to_df]{pval_matrix_to_df()}}
 }
 \concept{data conversion functions}
 \concept{data_conversion}

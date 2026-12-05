@@ -18,7 +18,17 @@ make_cld(obj, ..., alpha = 0.05)
 
 \method{make_cld}{PMCMR}(obj, ..., alpha = 0.05)
 
-\method{make_cld}{PostHocTest}(obj, ..., alpha = 0.05)
+\method{make_cld}{PostHocTest}(
+  obj,
+  ...,
+  alpha = 0.05,
+  remove_space = FALSE,
+  remove_equal = FALSE,
+  swap_colon = FALSE,
+  swap_vs = FALSE,
+  sep = "-",
+  group_names = NULL
+)
 
 \method{make_cld}{DunnTest}(obj, ..., alpha = 0.05)
 
@@ -48,7 +58,7 @@ Currently supported object classes:
 Requires \code{gr1_col}, \code{gr2_col}, \code{p_val_col} specification.
 \item \code{PostHocTest} - from package \strong{DescTools} (e.g., \code{ConoverTest}, \code{DunnettTest})
 \item \code{DunnTest} - from package \strong{DescTools}
-\item \code{matrix} - symmetric matrices of p-values
+\item \code{matrix} - square matrices of p-values, either symmetric or triangular
 \item \code{formula} - interface for data frames
 \item \code{pairwise_pval_df} - output from \code{\link[=pval_matrix_to_df]{pval_matrix_to_df()}}
 }}
@@ -58,19 +68,44 @@ Requires \code{gr1_col}, \code{gr2_col}, \code{p_val_col} specification.
 \item \code{reversed} - Logical. If \code{TRUE}, reverses the letter ordering (default: \code{FALSE})
 \item \code{swap_compared_names} - Logical. If \code{TRUE}, swaps group order in comparisons (default: \code{FALSE})
 \item \code{print_comp} - Logical. If \code{TRUE}, prints comparison names (default: \code{FALSE})
-\item \code{sep} - Character. Custom separator for comparison strings (default: \code{"-"}). Use this
-when your group names contain hyphens. For example, use \code{sep = ":"} or \code{sep = ";"}.
-Only applies to single-variable formula method. Not needed for two-variable formula.
-Additional cleaning options (default: \code{TRUE} for most methods):
-\item \code{remove_space} - Removes spaces from comparison strings
-\item \code{remove_equal} - Removes equal signs from comparison strings
-\item \code{swap_colon} - Replaces colons with hyphens (use \code{FALSE} if using \code{:} as separator)
-\item \code{swap_vs} - Replaces "vs" with hyphens (default: \code{FALSE})
+\item \code{quiet_hyphen_warning} - Logical. Default \code{TRUE} silently handles group names
+containing hyphens when the groups are available separately. Set to \code{FALSE}
+to receive an informational message.
+\item \code{na_action} - How to handle missing p-values: \code{"error"} (default),
+\code{"omit"} with a warning, or \code{"not_significant"} to explicitly assume
+missing comparisons are not significant.
+\item \code{incomplete} - How to handle untested group pairs: \code{"warn"} (default),
+\code{"error"}, \code{"one_vs_all"} for a specified control group, or \code{"partial"}
+to explicitly accept another incomplete comparison set.
+\item \code{control_group} - Required with \code{incomplete = "one_vs_all"}.
 }}
 
 \item{alpha}{Numeric value between 0 and 1. The significance level (alpha) for determining
 which comparisons are significantly different. Comparisons with p-values below this
 threshold are considered significant. Default is 0.05.}
+
+\item{remove_space}{Logical. If \code{TRUE}, removes spaces from comparison strings.
+Default is \code{FALSE} for the data.frame and DescTools methods. For DescTools,
+all four cleaning options act on group names. Cleaning DescTools group
+names errors if it makes distinct names identical or empty.}
+
+\item{remove_equal}{Logical. Removes equal signs from comparison strings.
+Default is \code{FALSE} for DescTools methods and \code{TRUE} for comparison strings
+in other methods.}
+
+\item{swap_colon}{Logical. Replaces colons with hyphens. Default is \code{FALSE}
+for DescTools methods and \code{TRUE} for comparison strings in other methods.}
+
+\item{swap_vs}{Logical. Replaces "vs" with hyphens. Default is \code{FALSE}.}
+
+\item{sep}{Character. Separator for comparison strings (default \code{"-"}).
+Used with single-variable formulas; it does not resolve ambiguity when
+group names themselves contain hyphens. DescTools methods require \code{"-"}.}
+
+\item{group_names}{Optional character vector of unique, non-empty original
+group names for DescTools results. Used to resolve comparison labels; each
+label must identify exactly one pair. Required for a single unnamed p-value
+from \code{ConoverTest(out.list = FALSE)}, which does not retain its group names.}
 
 \item{data}{A data frame with p-values and names of comparisons. This argument
 is required when \code{obj} is a formula. The data frame should contain at least
@@ -89,10 +124,6 @@ Only used for the data.frame method.}
 the p-values for each comparison. Default is \code{"p.adj"} (adjusted p-values).
 Only used for the data.frame method. Can also be \code{"p_value"} or any other
 column name containing numeric p-values.}
-
-\item{remove_space}{Logical. If \code{TRUE}, removes spaces from comparison strings.
-Default is \code{FALSE} for the data.frame method to preserve original formatting.
-Set to \code{TRUE} if your group names contain spaces and you want compact comparisons.}
 
 \item{formula}{An R model \code{\link[stats:formula]{stats::formula()}} with two possible formats:
 \itemize{
@@ -117,6 +148,10 @@ replaced with underscores, useful for maintaining alignment in output
 
 The rows are ordered according to the group names. Groups with the same letter(s)
 do not differ significantly at the specified alpha level.
+When comparisons are incomplete, printing the result states their scope;
+untested pairs must not be interpreted as nonsignificant.
+Matrix inputs may contain one triangle or both. When both values for a pair
+are present, they must agree; if only one is present, that value is used.
 }
 \description{
 Creates a compact letter display for results of pair-wise comparisons
@@ -136,19 +171,24 @@ a conflict when group names themselves contain hyphens (e.g., "Plant-based",
 Most methods (matrix, data.frame, pairwise.htest, pairwise_pval_df, and others)
 automatically detect and handle hyphens in group names by:
 \enumerate{
-\item Temporarily replacing hyphens with alternative characters (underscore, en-dash, etc.)
-\item Processing the comparisons
-\item Restoring the original hyphens in the output
+\item Assigning unique temporary identifiers to the groups
+\item Processing the comparisons using those identifiers
+\item Restoring the original names in the output
 }
 
-An informational message is shown when this occurs. To suppress it, use
-\code{quiet_hyphen_warning = TRUE}.
+This is silent by default. To show an informational message, use
+\code{quiet_hyphen_warning = FALSE}.
 
-\strong{Formula Method Limitation:}
+\strong{Formula and DescTools Method Limitations:}
 The formula method (e.g., \code{make_cld(p_value ~ comparison, data = df)}) has
 limited support for group names with hyphens because it receives pre-formatted
 comparison strings where the separator hyphens cannot be reliably distinguished
-from hyphens within group names.
+from hyphens within group names. DescTools methods can use a structured
+p-value matrix, or \code{group_names} to identify a unique pair for each
+comparison label. If neither is available, labels must contain exactly one
+separating hyphen. Ambiguous or unmatched labels cause an error.
+\code{ConoverTest(out.list = FALSE)} with two groups loses its names in DescTools;
+supply exactly two original names via \code{group_names} in that case.
 
 \strong{Best Practice for Hyphenated Group Names:}
 Use the data.frame method with \code{gr1_col} and \code{gr2_col} parameters. This method
@@ -190,9 +230,17 @@ cld::make_cld(obj4)
 }
 
 # Example 5: Using DescTools objects
-\donttest{
-obj5 <- DescTools::ConoverTest(weight ~ group, data = PlantGrowth)
-cld::make_cld(obj5)
+if (requireNamespace("DescTools", quietly = TRUE)) {
+  obj5 <- DescTools::ConoverTest(
+    weight ~ group, data = PlantGrowth, method = "holm"
+  )
+  cld::make_cld(obj5)
+
+  # The matrix output from out.list = FALSE is supported as well.
+  obj5_matrix <- DescTools::ConoverTest(
+    weight ~ group, data = PlantGrowth, method = "holm", out.list = FALSE
+  )
+  cld::make_cld(obj5_matrix)
 }
 
 # Example 6: Using rstatix data frames (via data.frame method)
@@ -204,14 +252,14 @@ cld::make_cld(obj6, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
 # Example 7: Using formula interface
 my_dataframe <- utils::read.table(
   text = c(
-    'Comparison     p_value p.adjust
+    'Comparison     p_value p_adjust
     "EE - GB = 0"        1 1.000000
     "EE - CY = 0" 0.001093 0.003279
     "GB - CY = 0" 0.005477 0.008216'
   ),
   header = TRUE
 )
-cld::make_cld(p.adjust ~ Comparison, data = my_dataframe)
+cld::make_cld(p_adjust ~ Comparison, data = my_dataframe)
 
 # Example 8: Using a symmetric matrix of p-values
 # Create matrix
@@ -235,6 +283,34 @@ my_data <- data.frame(
   p.adj = c(0.001, 0.045, 0.892)
 )
 cld::make_cld(my_data, gr1_col = "group1", gr2_col = "group2", p_val_col = "p.adj")
+
+# Separate group columns safely support hyphens in group names
+hyphenated <- data.frame(
+  group1 = c("Plant-based", "Plant-based", "Control"),
+  group2 = c("Control", "Synthetic-A", "Synthetic-A"),
+  p.adj = c(0.01, 0.05, 0.8)
+)
+cld::make_cld(p.adj ~ group1 + group2, data = hyphenated)
+
+# State explicitly when only one control group was compared with all others
+control_comparisons <- data.frame(
+  group1 = c("Control", "Control"),
+  group2 = c("Low", "High"),
+  p.adj = c(0.01, 0.2)
+)
+cld::make_cld(
+  control_comparisons,
+  incomplete = "one_vs_all",
+  control_group = "Control"
+)
+
+# Handling a missing p-value as nonsignificant is an explicit assumption
+comparisons_with_na <- data.frame(
+  group1 = c("A", "A", "B"),
+  group2 = c("B", "C", "C"),
+  p.adj = c(0.01, NA_real_, 0.8)
+)
+cld::make_cld(comparisons_with_na, na_action = "not_significant")
 
 }
 \references{

@@ -31,7 +31,9 @@ test_that("`make_cld.PMCMR` works with kwManyOneConoverTest", {
     )
   )
 
-  result <- make_cld(obj2b)
+  result <- make_cld(
+    obj2b, incomplete = "one_vs_all", control_group = "casein"
+  )
 
   expect_s3_class(result, "cld_object")
   expect_equal(
