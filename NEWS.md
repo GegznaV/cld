@@ -32,6 +32,11 @@
   Reject ambiguous comparison labels and cleaning options that merge groups.
 * Correctly handle DescTools list results with a single pairwise comparison.
 
+## Documentation
+
+* Convert package vignettes from R Markdown to Quarto while retaining their
+  existing content.
+
 # cld 0.0.1
 
 * Initial version
