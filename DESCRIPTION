@@ -1,6 +1,6 @@
 Package: cld
 Title: Create Compact Letter Display (CLD) for Statistical Comparisons
-Version: 0.0.1
+Version: 0.1.0
 Authors@R: 
     person(given = "Vilmantas",
            family = "Gegzna",
