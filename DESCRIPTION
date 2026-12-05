@@ -28,6 +28,7 @@ Suggests:
     knitr,
     PMCMR,
     PMCMRplus,
+    quarto,
     rcompanion,
     rmarkdown,
     rstatix,
